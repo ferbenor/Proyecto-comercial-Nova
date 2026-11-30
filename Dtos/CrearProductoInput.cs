@@ -7,6 +7,7 @@ public sealed class CrearProductoInput : IValidatableObject
     [Required, StringLength(200, MinimumLength = 3)]
     public string Nombre { get; set; } = "";
     [Required, StringLength(80)]
+    [RegularExpression("^[A-Za-z0-9][A-Za-z0-9-]{2,79}$", ErrorMessage = "El SKU admite letras, números y guiones.")]
     public string Sku { get; set; } = "";
     [Range(1, long.MaxValue)]
     public long CategoriaId { get; set; }
@@ -21,6 +22,8 @@ public sealed class CrearProductoInput : IValidatableObject
     public string? Descripcion { get; set; }
     [StringLength(2048)]
     public string? Imagen { get; set; }
+    // Version leida por el usuario antes de editar (control de concurrencia optimista).
+    public int? Version { get; set; }
 
     public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
     {

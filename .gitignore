@@ -6,3 +6,5 @@
 .env
 .env.*
 appsettings.Local.json
+wwwroot/uploads/
+TestResults/

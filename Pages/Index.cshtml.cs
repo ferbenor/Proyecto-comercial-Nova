@@ -1,20 +1,12 @@
-using System.Text.Json;
-using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc.RazorPages;
-using Microsoft.Extensions.Options;
-using Nova.Infrastructure;
 
 namespace Nova.Pages;
 
-public sealed class IndexModel(SupabasePersonalService personal) : PageModel
+// Panel administrativo. El rol y el estado activo se verifican en cada solicitud
+// (NovaSessionPolicy), por eso basta con exigir el rol admin.
+[Authorize(Roles = "admin")]
+public sealed class IndexModel : PageModel
 {
-    public async Task<IActionResult> OnGetAsync(CancellationToken ct)
-    {
-        try { return await personal.EsAdministradorAsync(ct) ? Page() : Forbid(); }
-        catch (Exception ex) when (ex is HttpRequestException or JsonException or OptionsValidationException or SupabaseCatalogoException
-            || ex is OperationCanceledException && !ct.IsCancellationRequested)
-        {
-            return StatusCode(503, "No se pudo verificar el acceso administrativo. Intenta nuevamente.");
-        }
-    }
+    public void OnGet() { }
 }

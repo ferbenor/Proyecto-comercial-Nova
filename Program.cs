@@ -1,6 +1,9 @@
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.Extensions.Options;
+using Npgsql;
+using Nova.Datos;
 using Nova.Infrastructure;
+using Nova.Servicios;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -14,13 +17,22 @@ if (builder.Environment.IsDevelopment())
 builder.Services.AddControllersWithViews();
 builder.Services.AddRazorPages();
 builder.Services.AddHttpContextAccessor();
-builder.Services.AddScoped<SupabaseCatalogoService>();
-builder.Services.AddScoped<SupabaseVentasService>();
-builder.Services.AddScoped<SupabaseDashboardService>();
-builder.Services.AddScoped<SupabaseStorageService>();
-builder.Services.AddScoped<SupabasePersonalService>();
-builder.Services.AddHttpClient<SupabaseAuthAdminService>(client => client.Timeout = TimeSpan.FromSeconds(15))
-    .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false });
+// Base de datos: un NpgsqlDataSource compartido administra el pool de conexiones a PostgreSQL.
+builder.Services.AddOptions<OpcionesBaseDatos>().BindConfiguration(OpcionesBaseDatos.Seccion);
+builder.Services.AddSingleton(services =>
+    NpgsqlDataSource.Create(services.GetRequiredService<IOptions<OpcionesBaseDatos>>().Value.CadenaConexion()));
+builder.Services.AddSingleton<ServicioClaves>();
+builder.Services.AddSingleton<InicializadorBaseDatos>();
+// Limites de solicitudes por minuto: 5 intentos de login y un tope general por usuario o IP.
+builder.Services.AgregarLimitesSolicitudes();
+
+// Inyeccion de dependencias: los controladores reciben interfaces, no clases concretas.
+builder.Services.AddScoped<IServicioAutenticacion, ServicioAutenticacion>();
+builder.Services.AddScoped<IServicioPersonal, ServicioPersonal>();
+builder.Services.AddScoped<IServicioCatalogo, ServicioCatalogo>();
+builder.Services.AddScoped<IServicioVentas, ServicioVentas>();
+builder.Services.AddScoped<IServicioDashboard, ServicioDashboard>();
+builder.Services.AddScoped<IAlmacenImagenes, AlmacenImagenesLocal>();
 builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
     .AddCookie(options =>
     {
@@ -44,43 +56,15 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
             return Task.CompletedTask;
         };
     });
-builder.Services.AddOptions<SupabaseOptions>()
-    .BindConfiguration(SupabaseOptions.SectionName)
-    .Validate(options => options.ProjectUrl is { IsAbsoluteUri: true, Scheme: "https" },
-        "Configura Supabase:ProjectUrl con la URL HTTPS del proyecto.")
-    .Validate(options => options.PublishableKey.StartsWith("sb_publishable_", StringComparison.Ordinal),
-        "Configura Supabase:PublishableKey con una clave publicable.");
-
-builder.Services.AddHttpClient(SupabaseOptions.SectionName, (services, client) =>
-{
-    var options = services.GetRequiredService<IOptions<SupabaseOptions>>().Value;
-    client.BaseAddress = new Uri(options.ProjectUrl!, "/rest/v1/");
-    client.DefaultRequestHeaders.Add("apikey", options.PublishableKey);
-    client.Timeout = TimeSpan.FromSeconds(15);
-});
-
-builder.Services.AddHttpClient(SupabaseStorageService.ClientName, (services, client) =>
-{
-    var options = services.GetRequiredService<IOptions<SupabaseOptions>>().Value;
-    client.BaseAddress = new Uri(options.ProjectUrl!, "/storage/v1/");
-    client.DefaultRequestHeaders.Add("apikey", options.PublishableKey);
-    client.Timeout = TimeSpan.FromSeconds(30);
-});
-
-builder.Services.AddHttpClient<SupabaseAuthService>(client =>
-{
-    client.Timeout = TimeSpan.FromSeconds(12);
-}).ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler
-{
-    AllowAutoRedirect = false,
-    UseCookies = false
-});
-
 var app = builder.Build();
+
+// Crea la base, aplica el esquema y carga datos de demostracion antes de atender solicitudes.
+await app.Services.GetRequiredService<InicializadorBaseDatos>().EjecutarAsync();
 
 app.UseStaticFiles();
 app.UseRouting();
 app.UseAuthentication();
+app.UsarLimitesSolicitudes();
 app.UseAuthorization();
 app.MapControllers();
 app.MapRazorPages();

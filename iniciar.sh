@@ -10,6 +10,12 @@ if ! command -v dotnet >/dev/null 2>&1; then
   exit 1
 fi
 
+if [ ! -f appsettings.Local.json ]; then
+  cp appsettings.Local.ejemplo.json appsettings.Local.json
+  printf 'Se creó appsettings.Local.json. Escribe en "Clave" la clave de tu usuario postgres y vuelve a ejecutar.\n' >&2
+  exit 1
+fi
+
 printf 'Limpiando Comercial Nova...\n'
 dotnet clean Nova.csproj
 

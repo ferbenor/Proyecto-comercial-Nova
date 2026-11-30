@@ -1,3 +1,6 @@
 <Solution>
   <Project Path="Nova.csproj" />
+  <Folder Name="/pruebas/">
+    <Project Path="pruebas/Nova.Pruebas/Nova.Pruebas.csproj" />
+  </Folder>
 </Solution>

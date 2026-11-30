@@ -7,8 +7,8 @@
   const more = $('trazabilidad-mas');
   const dates = new Intl.DateTimeFormat('es-EC', { dateStyle: 'medium', timeStyle: 'short' });
   const numbers = new Intl.NumberFormat('es-EC');
-  const labels = { entry: 'Entrada', sale: 'Venta', exit: 'Salida' };
-  const saleStates = { completed: 'Completada', cancelled: 'Cancelada' };
+  const labels = { entrada: 'Entrada', venta: 'Venta', salida: 'Salida' };
+  const saleStates = { completada: 'Completada', anulada: 'Anulada' };
   let id, cursor, request;
 
   function text(tag, value, cls) {

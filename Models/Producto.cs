@@ -1,18 +1,17 @@
-using System.Text.Json.Serialization;
-
 namespace Nova.Models;
 
-public sealed record CatalogoOpcion(long Id, string Name);
+// Opcion simple de un catalogo (marca, categoria o cliente).
+public sealed record CatalogoOpcion(long Id, string Nombre);
 
-public sealed record Producto(long Id, string Name, string Sku, decimal Price, int Stock,
-    [property: JsonPropertyName("minimum_stock")] int MinimumStock,
-    [property: JsonPropertyName("is_active")] bool IsActive,
-    [property: JsonPropertyName("image_path")] string? ImagePath,
-    CatalogoOpcion? Brands, CatalogoOpcion? Categories,
-    string? Description = null,
-    [property: JsonPropertyName("brand_id")] long BrandId = 0,
-    [property: JsonPropertyName("category_id")] long CategoryId = 0)
+// Modelo de dominio del producto. Las reglas de estado de inventario viven aqui
+// y no en la vista ni en el controlador.
+public sealed record Producto(long Id, string Nombre, string Sku, decimal Precio, int Stock,
+    int StockMinimo, bool Activo, string? Imagen, CatalogoOpcion? Marca, CatalogoOpcion? Categoria,
+    string? Descripcion = null, long MarcaId = 0, long CategoriaId = 0, int Version = 1)
 {
-    public string Estado => !IsActive ? "inactivo" : Stock == 0 ? "agotado"
-        : Stock <= MinimumStock ? "bajo" : "disponible";
+    public string Estado => !Activo ? "inactivo" : Stock == 0 ? "agotado"
+        : Stock <= StockMinimo ? "bajo" : "disponible";
+
+    // Regla de negocio: solo se puede vender un producto activo con existencias suficientes.
+    public bool PuedeVender(int cantidad) => Activo && cantidad > 0 && Stock >= cantidad;
 }

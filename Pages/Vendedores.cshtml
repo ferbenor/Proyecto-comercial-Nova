@@ -20,7 +20,7 @@
     <header class="catalogo__heading">
         <div><h1>Vendedores</h1><p>Gestiona a las personas responsables de las operaciones comerciales.</p></div>
         <div class="vendedores__heading-actions">
-            <button class="catalogo__secondary" id="vendedor-nuevo" type="button" disabled>Vincular cuenta existente</button>
+            <button class="catalogo__secondary" id="vendedor-nuevo" type="button" hidden disabled>Vincular cuenta existente</button>
             <a class="catalogo__primary" asp-page="/VendedorFicha" asp-route-accion="Nuevo"><span aria-hidden="true">+</span> Agregar vendedor</a>
         </div>
     </header>
@@ -47,4 +47,4 @@
     </section>
 </div>
 
-<partial name="_Modal" model='new ModalOptions("vendedor-modal", "Agregar vendedor", "Personal / Acceso", "Vincula una cuenta de Supabase Auth con su perfil comercial.", "_VendedorFormulario", "vendedor-form", "Vincular vendedor")' />
+<partial name="_Modal" model='new ModalOptions("vendedor-modal", "Agregar vendedor", "Personal / Acceso", "Actualiza los datos del perfil comercial.", "_VendedorFormulario", "vendedor-form", "Vincular vendedor")' />

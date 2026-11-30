@@ -1,11 +1,11 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Nova.Infrastructure;
+using Nova.Servicios;
 
 namespace Nova.Controllers;
 
 [Authorize(Roles = "admin"), Route("api/dashboard")]
-public sealed class DashboardController(SupabaseDashboardService dashboard) : CatalogoControllerBase
+public sealed class DashboardController(IServicioDashboard dashboard) : CatalogoControllerBase
 {
     [HttpGet]
     public Task<IActionResult> Obtener([FromQuery] string periodo = "semana", [FromQuery] int pagina = 1,

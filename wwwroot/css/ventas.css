@@ -106,3 +106,33 @@
 @media (max-width: 1100px) { .pos__layout { grid-template-columns: 1fr; } .pos__order { position: static; } .pos-card__top { flex-direction: row; } .pos__cart { max-height: none; } }
 @media (max-width: 420px) { .pos__products { grid-template-columns: 1fr; } .pos__search kbd { display: none; } .pos h1 { font-size: 1.6rem; } .pos__order { padding: .9rem; } }
 @media (prefers-reduced-motion: reduce) { .pos-skeleton { animation: none; } .pos-card { transition: none; } }
+
+/* Comprobante de venta: se muestra al confirmar y se puede imprimir */
+.comprobante { width: min(34rem, calc(100% - 2rem)); }
+.comprobante__hoja { padding: 1.5rem 1.75rem; font-size: .82rem; color: #0f172a; }
+.comprobante__empresa { display: flex; flex-direction: column; gap: .2rem; padding-bottom: .8rem; border-bottom: 1px dashed var(--nova-border); }
+.comprobante__empresa strong { font-size: 1.1rem; }
+.comprobante__empresa span { color: var(--nova-muted); font-size: .72rem; }
+.comprobante__hoja h3 { margin: 1rem 0 .6rem; font-size: 1rem; }
+.comprobante__datos { display: grid; gap: .3rem; margin: 0 0 1rem; }
+.comprobante__datos div { display: flex; gap: .5rem; }
+.comprobante__datos dt { min-width: 5.5rem; color: var(--nova-muted); }
+.comprobante__datos dd { margin: 0; font-weight: 600; }
+.comprobante__tabla { width: 100%; border-collapse: collapse; }
+.comprobante__tabla th, .comprobante__tabla td { padding: .45rem .3rem; border-bottom: 1px solid var(--nova-border); text-align: right; }
+.comprobante__tabla :is(th, td):first-child { text-align: left; }
+.comprobante__tabla thead th { color: var(--nova-muted); font-weight: 600; font-size: .72rem; }
+.comprobante__tabla td small { display: block; color: var(--nova-muted); }
+.comprobante__tabla tfoot :is(th, td) { border-bottom: 0; font-size: .95rem; font-weight: 700; }
+.comprobante__nota { margin: 1rem 0 0; color: var(--nova-muted); font-size: .7rem; text-align: center; }
+
+@media print {
+  @page { margin: 12mm; }
+  body * { visibility: hidden !important; }
+  body:has(#venta-comprobante[open]) { overflow: visible; }
+  #venta-comprobante, #venta-comprobante * { visibility: visible !important; }
+  #venta-comprobante { position: absolute; inset: 0 auto auto 0; width: 100%; max-height: none; margin: 0; border: 0; box-shadow: none; }
+  #venta-comprobante::backdrop { display: none; }
+  #venta-comprobante .comprobante__no-imprimir { display: none !important; }
+  #venta-comprobante .nova-modal__body { overflow: visible; }
+}

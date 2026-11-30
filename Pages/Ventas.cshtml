@@ -7,12 +7,13 @@
     ViewData["Title"] = "Ventas";
 }
 @section Styles {
+    <link rel="stylesheet" href="~/css/modal.css" asp-append-version="true">
     <link rel="stylesheet" href="~/css/ventas.css" asp-append-version="true">
 }
 @section Scripts {
     <script src="~/js/ventas.js" asp-append-version="true" defer></script>
 }
-<div class="pos" id="punto-venta" data-user="@User.FindFirstValue(ClaimTypes.NameIdentifier)">
+<div class="pos" id="punto-venta" data-user="@User.FindFirstValue(ClaimTypes.NameIdentifier)" data-vendedor="@(User.FindFirstValue(ClaimTypes.Name) ?? User.FindFirstValue(ClaimTypes.Email))">
     <p class="pos__breadcrumb">Ventas <span>/</span> Nueva venta</p>
     <header class="pos__heading"><div><div class="pos__title"><h1>Nueva venta</h1><span class="pos__badge">Punto de venta</span></div><p>Selecciona los productos y valida las existencias antes de confirmar tu pedido.</p></div><span class="pos__secure">✓ Registro con control de inventario</span></header>
     <div class="pos__layout">
@@ -45,5 +46,31 @@
             <p class="pos__checkout-note">La venta se confirma únicamente cuando el servidor devuelve su número de registro.</p>
         </aside>
     </div>
+    <dialog id="venta-comprobante" class="nova-modal comprobante" aria-labelledby="comprobante-titulo">
+        <header class="nova-modal__header comprobante__no-imprimir">
+            <div><p class="nova-modal__eyebrow">Venta confirmada</p><h2>Comprobante de venta</h2><p>El inventario ya fue actualizado. Imprime el comprobante o inicia una nueva venta.</p></div>
+        </header>
+        <div class="nova-modal__body">
+            <article class="comprobante__hoja" id="comprobante-hoja">
+                <header class="comprobante__empresa"><strong>Comercial Nova</strong><span>Comprobante de venta (documento interno, no tributario)</span></header>
+                <h3 id="comprobante-titulo">Venta N.º <span id="comprobante-numero"></span></h3>
+                <dl class="comprobante__datos">
+                    <div><dt>Fecha</dt><dd id="comprobante-fecha"></dd></div>
+                    <div><dt>Vendedor</dt><dd id="comprobante-vendedor"></dd></div>
+                    <div><dt>Cliente</dt><dd id="comprobante-cliente"></dd></div>
+                </dl>
+                <table class="comprobante__tabla">
+                    <thead><tr><th>Producto</th><th>Cant.</th><th>P. unit.</th><th>Subtotal</th></tr></thead>
+                    <tbody id="comprobante-lineas"></tbody>
+                    <tfoot><tr><th colspan="3">Total USD</th><td id="comprobante-total"></td></tr></tfoot>
+                </table>
+                <p class="comprobante__nota" id="comprobante-nota"></p>
+            </article>
+        </div>
+        <footer class="nova-modal__footer comprobante__no-imprimir">
+            <span>Atajo: Enter inicia una nueva venta.</span>
+            <div><button type="button" class="pos__secondary" id="comprobante-imprimir">Imprimir</button><button type="button" class="pos__primary" id="comprobante-nueva" autofocus>Nueva venta</button></div>
+        </footer>
+    </dialog>
     <form id="venta-seguridad" hidden>@Html.AntiForgeryToken()</form>
 </div>

@@ -9,6 +9,13 @@ if errorlevel 1 (
     exit /b 1
 )
 
+if not exist appsettings.Local.json (
+    copy /y appsettings.Local.ejemplo.json appsettings.Local.json >nul
+    echo Se creo appsettings.Local.json. Escribe en "Clave" la clave de tu usuario postgres y vuelve a ejecutar.
+    notepad appsettings.Local.json
+    exit /b 1
+)
+
 echo Limpiando Comercial Nova...
 dotnet clean Nova.csproj
 if errorlevel 1 exit /b 1

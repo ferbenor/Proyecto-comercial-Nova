@@ -61,7 +61,7 @@
     const card = document.createElement('article'); card.className = 'pos-card';
     const top = document.createElement('div'); top.className = 'pos-card__top';
     const identity = document.createElement('div');
-    identity.append(text('span', product.sku, 'pos-card__sku'), text('h3', product.nombre), text('p', product.categoria?.name || 'Sin categoría', 'pos-card__category'));
+    identity.append(text('span', product.sku, 'pos-card__sku'), text('h3', product.nombre), text('p', product.categoria?.nombre || 'Sin categoría', 'pos-card__category'));
     top.append(productImage(product), identity);
     const status = product.stock === 0 ? 'Sin existencias' : `${product.stock} en stock`;
     const stock = text('span', status, `pos-card__stock${product.stock === 0 ? ' pos-card__stock--empty' : product.estado === 'bajo' ? ' pos-card__stock--low' : ''}`);
@@ -104,7 +104,7 @@
     try {
       const data = await read('/api/productos/filtros?activos=true');
       for (const item of data.categorias) {
-        const button = text('button', item.name); button.type = 'button'; button.dataset.category = item.id; button.setAttribute('aria-pressed', 'false');
+        const button = text('button', item.nombre); button.type = 'button'; button.dataset.category = item.id; button.setAttribute('aria-pressed', 'false');
         $('venta-categorias').append(button);
       }
     } catch { $('venta-categorias').setAttribute('aria-label', 'Categorías no disponibles; puedes buscar por nombre o SKU'); }
@@ -116,7 +116,7 @@
       const data = await read(`/api/ventas/clientes?${new URLSearchParams({ buscar: $('venta-cliente-buscar').value.trim() })}`, request.signal);
       if (request !== customersRequest || request.signal.aborted) return;
       const select = $('venta-cliente'), selected = select.value, selectedLabel = select.selectedOptions[0]?.textContent;
-      select.replaceChildren(new Option('Consumidor final · Venta rápida', ''), ...data.map(x => new Option(x.name, x.id)));
+      select.replaceChildren(new Option('Consumidor final · Venta rápida', ''), ...data.map(x => new Option(x.nombre, x.id)));
       if (selected && !data.some(x => String(x.id) === selected)) select.add(new Option(selectedLabel, selected));
       select.value = selected;
       $('venta-cliente-estado').textContent = 'Se muestran hasta 20 coincidencias. Consumidor final no requiere cliente.';
@@ -220,7 +220,7 @@
     try {
       const { response, data } = await post('/api/ventas', pending.payload);
       if (!response.ok) {
-        // A definitive rejection rolls back the RPC. An uncertain result keeps the exact request for replay.
+        // Un rechazo definitivo ya revirtio la transaccion. Si el resultado es incierto se guarda la solicitud para reintentarla.
         if (response.status >= 400 && response.status < 500 && data?.code !== 'REQUEST_ID_REUSED') {
           sessionStorage.removeItem(storageKey); pending = null; validated = false;
         }
@@ -229,11 +229,19 @@
         throw failure;
       }
       if (!Number.isSafeInteger(data?.saleId) || data.saleId <= 0 || typeof data.total !== 'number' || data.total <= 0) throw new Error('La respuesta no confirmó el registro. Reintenta la misma venta.');
-      try { sessionStorage.removeItem(storageKey); } catch { /* The confirmed RPC result remains authoritative; a leftover snapshot can only replay it. */ }
+      try { sessionStorage.removeItem(storageKey); } catch { /* La venta ya fue confirmada; una copia sobrante solo repetiria la misma operacion sin duplicarla. */ }
+      const respaldo = {
+        numero: data.saleId, fecha: new Date().toISOString(), vendedor: $('punto-venta').dataset.vendedor, total: data.total,
+        cliente: $('venta-cliente').selectedOptions[0]?.textContent || 'Consumidor final', identificacion: null, estado: 'completada',
+        lineas: pending.lines.map(x => ({ nombre: x.nombre, sku: x.sku, cantidad: x.cantidad, precioUnitario: x.precio, subtotal: x.precio * x.cantidad }))
+      };
+      // La venta ya esta confirmada: se limpia el pedido y luego se muestra el comprobante.
       pending = null; validated = false; cart.clear();
-      $('venta-recibo').textContent = `✓ Venta #${data.saleId} ${data.replayed ? 'recuperada' : 'registrada'} · Total confirmado: ${money.format(data.total)}.`;
-      $('venta-recibo').hidden = false; message('La venta está confirmada y el inventario fue actualizado.', true);
-      $('venta-cliente').value = ''; loadProducts();
+      $('venta-cliente-buscar').value = ''; $('venta-cliente').value = '';
+      $('venta-recibo').textContent = `✓ Última venta: N.º ${data.saleId} ${data.replayed ? 'recuperada' : 'registrada'} · Total ${money.format(data.total)}.`;
+      $('venta-recibo').hidden = false; message('');
+      loadProducts(); loadCustomers();
+      showReceipt(data.saleId, respaldo, data.replayed);
     } catch (e) {
       const detail = `${e.message}${pending ? ' El pedido está protegido: usa «Reintentar la misma venta» sin cambiar sus artículos.' : ' Revisa el pedido y vuelve a validarlo.'}`;
       if (e.code === 'INSUFFICIENT_STOCK') warning(detail, 'Venta rechazada por falta de stock');
@@ -241,6 +249,40 @@
     }
     finally { busy = false; renderCart(); }
   }
+  const dateFormat = new Intl.DateTimeFormat('es-EC', { dateStyle: 'medium', timeStyle: 'short' });
+  function fillReceipt(r, replayed, fromServer) {
+    $('comprobante-numero').textContent = r.numero;
+    $('comprobante-fecha').textContent = dateFormat.format(new Date(r.fecha));
+    $('comprobante-vendedor').textContent = r.vendedor;
+    $('comprobante-cliente').textContent = r.identificacion ? `${r.cliente} · ${r.identificacion}` : r.cliente;
+    const body = $('comprobante-lineas'); body.replaceChildren();
+    for (const line of r.lineas) {
+      const row = document.createElement('tr'); const name = document.createElement('td');
+      name.append(text('span', line.nombre)); if (line.sku) name.append(text('small', line.sku));
+      row.append(name, text('td', line.cantidad), text('td', money.format(line.precioUnitario)), text('td', money.format(line.subtotal)));
+      body.append(row);
+    }
+    $('comprobante-total').textContent = money.format(r.total);
+    $('comprobante-nota').textContent = [replayed ? 'Esta venta ya estaba registrada; no se descontó stock otra vez.' : 'Gracias por su compra.',
+      fromServer ? '' : 'Detalle tomado del pedido validado.'].filter(Boolean).join(' ');
+  }
+  async function showReceipt(id, respaldo, replayed) {
+    let receipt = respaldo, fromServer = false;
+    try {
+      const data = await read(`/api/ventas/${id}/comprobante`);
+      if (Array.isArray(data?.lineas)) { receipt = data; fromServer = true; }
+    } catch { /* Se usa el respaldo local; la venta ya fue confirmada por el servidor. */ }
+    fillReceipt(receipt, replayed, fromServer);
+    $('venta-comprobante').showModal();
+  }
+  // Cerrar el comprobante (boton, Esc o Enter) deja la pantalla lista para la siguiente venta.
+  $('comprobante-nueva').addEventListener('click', () => $('venta-comprobante').close());
+  $('comprobante-imprimir').addEventListener('click', () => window.print());
+  $('venta-comprobante').addEventListener('close', () => {
+    invalidate(); renderCart();
+    if ($('venta-buscar').value) { $('venta-buscar').value = ''; page = 1; loadProducts(); }
+    $('venta-buscar').focus();
+  });
   $('venta-confirmar').addEventListener('click', confirmSale);
   $('venta-limpiar').addEventListener('click', () => { if (!locked()) { cart.clear(); invalidate(); renderCart(); } });
   $('venta-cliente').addEventListener('change', () => { if (!locked()) { invalidate(); renderCart(); } });

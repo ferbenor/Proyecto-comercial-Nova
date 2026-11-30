@@ -6,7 +6,7 @@
   const count = new Intl.NumberFormat('es-EC');
   const date = new Intl.DateTimeFormat('es-EC', { timeZone: 'America/Guayaquil', dateStyle: 'medium', timeStyle: 'short' });
   const day = new Intl.DateTimeFormat('es-EC', { timeZone: 'UTC', weekday: 'short' });
-  const status = value => value === 'completed' ? 'Registrada' : value === 'cancelled' ? 'Anulada' : 'Estado no disponible';
+  const status = value => value === 'completada' ? 'Registrada' : value === 'anulada' ? 'Anulada' : 'Estado no disponible';
   let period = 'semana', page = 1, totalRows = 0, request, detailRequest;
   const kpis = ['dashboard-total','dashboard-count','dashboard-products','dashboard-low'];
   function node(tag, value, className) {

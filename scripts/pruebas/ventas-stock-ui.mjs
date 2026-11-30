@@ -103,7 +103,7 @@ export async function run(root = fileURLToPath(new URL('../../', import.meta.url
   await race.get('venta-confirmar').fire('click');
   assert.equal(race.notices.at(-1).title, 'Venta rechazada por falta de stock');
   assert.equal(race.saved.size, 0); assert.equal(race.get('venta-confirmar').disabled, true);
-  passed.push('RPC 409 después de validar: toast y pedido exige nueva validación');
+  passed.push('Servidor 409 después de validar: toast y pedido exige nueva validación');
 
   const network = await setup({ final: 'network' });
   await addAndValidate(network); await network.get('venta-confirmar').fire('click');

@@ -54,8 +54,8 @@
     $('stock-estado').replaceChildren(status);
     $('stock-producto').textContent = product.nombre;
     $('stock-sku').textContent = `SKU: ${product.sku}`;
-    $('stock-categoria').textContent = `Categoría: ${product.categoria?.name ?? 'Sin categoría'}`;
-    $('stock-marca').textContent = `Marca: ${product.marca?.name ?? 'Sin marca'}`;
+    $('stock-categoria').textContent = `Categoría: ${product.categoria?.nombre ?? 'Sin categoría'}`;
+    $('stock-marca').textContent = `Marca: ${product.marca?.nombre ?? 'Sin marca'}`;
     $('stock-precio').textContent = `Precio: ${price}`;
     $('stock-actual').textContent = units(product.stock);
     quantity.max = String(maxStock - product.stock);

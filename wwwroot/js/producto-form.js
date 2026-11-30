@@ -3,7 +3,7 @@
   const $ = id => document.getElementById(id);
   const modal = $('nuevo-producto'), form = $('producto-form');
   const submit = modal.querySelector('[data-modal-submit]');
-  let catalogsReady = false, saving = false, editingId = null, loadRequest;
+  let catalogsReady = false, saving = false, editingId = null, editingVersion = null, loadRequest;
   let selectedFile = null, localPreview = null;
   function clearFile() {
     selectedFile = null;
@@ -40,7 +40,7 @@
     if (saving) return;
     loadRequest?.abort(); loadRequest = new AbortController();
     const request = loadRequest;
-    editingId = id; clearFile(); form.reset(); error('');
+    editingId = id; editingVersion = null; clearFile(); form.reset(); error('');
     $('producto-imagen').setCustomValidity('');
     $('producto-sku').readOnly = id !== null; $('generar-sku').hidden = id !== null;
     $('producto-sku-ayuda').textContent = id === null ? 'Identificador único del producto en el catálogo.' : 'El código SKU se conserva para identificar este producto.';
@@ -65,16 +65,18 @@
       ]);
       if (loadRequest !== request || request.signal.aborted) return;
       for (const [field, items, label, currentId, currentName] of [
-        ['producto-marca', data.marcas, 'Selecciona una marca…', product?.marcaId, product?.marca?.name],
-        ['producto-categoria', data.categorias, 'Selecciona una categoría…', product?.categoriaId, product?.categoria?.name]
+        ['producto-marca', data.marcas, 'Selecciona una marca…', product?.marcaId, product?.marca?.nombre],
+        ['producto-categoria', data.categorias, 'Selecciona una categoría…', product?.categoriaId, product?.categoria?.nombre]
       ]) {
-        $(field).replaceChildren(new Option(label, ''), ...items.map(item => new Option(item.name, item.id)));
+        $(field).replaceChildren(new Option(label, ''), ...items.map(item => new Option(item.nombre, item.id)));
         if (currentId && !items.some(item => String(item.id) === String(currentId))) $(field).add(new Option(`${currentName || 'Opción actual'} (actual)`, currentId));
         $(field).value = currentId ? String(currentId) : ''; $(field).disabled = false;
       }
       if (!$('producto-marca').options[1] || !$('producto-categoria').options[1]) throw new Error('Debe existir al menos una marca y una categoría para guardar el producto.');
       if (product) {
         $('nuevo-producto-titulo').textContent = `Editar producto: ${product.nombre}`;
+        // Version leida: el servidor rechaza el cambio si otro usuario guardo antes (concurrencia optimista).
+        editingVersion = product.version;
         for (const [name, value] of Object.entries({ nombre: product.nombre, sku: product.sku, precio: product.precio,
           stockMinimo: product.stockMinimo, descripcion: product.descripcion || '', imagen: product.imagen || '' })) form.elements[name].value = value;
         form.elements.activo.value = String(product.activo); $('producto-stock').value = product.stock;
@@ -143,7 +145,8 @@
       nombre: values.get('nombre'), sku: values.get('sku'), categoriaId: Number(values.get('categoriaId')),
       marcaId: Number(values.get('marcaId')), precio: Number(values.get('precio')),
       stockMinimo: Number(values.get('stockMinimo')), activo: values.get('activo') === 'true',
-      descripcion: values.get('descripcion')?.trim() || null, imagen: values.get('imagen') || null
+      descripcion: values.get('descripcion')?.trim() || null, imagen: values.get('imagen') || null,
+      version: editingVersion
     };
     const id = editingId;
     error(''); busy(true);
@@ -155,7 +158,7 @@
           headers: { Accept: 'application/json', RequestVerificationToken: values.get('__RequestVerificationToken') }, body: uploadBody });
         const uploaded = await upload.json().catch(() => ({}));
         if (!upload.ok) throw new Error(upload.status === 401 ? 'La sesión venció. Inicia sesión nuevamente.' : uploaded.title || 'No se pudo subir la imagen. El producto no se guardó.');
-        if (!uploaded.url || !validImage(uploaded.url)) throw new Error('Storage no confirmó una URL de imagen válida.');
+        if (!uploaded.url || !validImage(uploaded.url)) throw new Error('El servidor no confirmó una ruta de imagen válida.');
         payload.imagen = uploaded.url;
         $('producto-imagen').value = uploaded.url; clearFile(); preview();
         submit.textContent = 'Guardando producto…';
@@ -167,6 +170,10 @@
       const data = await response.json().catch(() => ({}));
       if (!response.ok) {
         if (response.status === 401) throw new Error('La sesión venció. Inicia sesión nuevamente.');
+        if (response.status === 409 && data.code === 'CONFLICTO_VERSION') {
+          window.NovaToasts?.show({ status: 'warning', title: 'El producto cambió', message: 'Otro usuario guardó cambios antes que tú. Tus cambios no se aplicaron.' });
+          document.dispatchEvent(new CustomEvent('nova:producto-editado', { detail: { id } }));
+        }
         if (response.status >= 500) throw new Error('No se pudo confirmar el registro. Revisa el catálogo por SKU antes de volver a guardar.');
         throw new Error(data.errors ? 'Revisa los campos obligatorios, sus longitudes y los valores numéricos.' : data.title || 'No se pudo guardar el producto. Revisa los datos e inténtalo de nuevo.');
       }

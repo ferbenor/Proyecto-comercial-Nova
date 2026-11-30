@@ -20,7 +20,7 @@
     add('.workspace__nav a[href="/Bienvenida"]','Dashboard administrativo','Solo los administradores pueden consultar el resumen global: ventas, inventario y productos más vendidos.');
     add('.workspace__nav a[href="/Productos"]','Tu catálogo','Busca productos, consulta sus existencias y abre sus detalles. Las operaciones de administración dependen de tus permisos.');
     add('.workspace__nav a[href="/Ventas"]','Registra una venta','Busca productos, prepara el carrito y valida precios y existencias antes de confirmar. La base de datos decide si hay stock suficiente.');
-    add('.workspace__nav a[href="/Vendedores"]','Equipo comercial','Como administrador puedes consultar perfiles, vincular cuentas y gestionar vendedores. Crear credenciales requiere la configuración administrativa del servidor.');
+    add('.workspace__nav a[href="/Vendedores"]','Equipo comercial','Como administrador puedes consultar perfiles, crear cuentas y gestionar vendedores.');
     add('#dashboard-periodos','Elige un periodo','Hoy, esta semana o este mes cambian ventas, ranking y listado. La semana comienza el lunes y se utiliza la hora de Ecuador.');
     add('#dashboard-kpis','Indicadores con datos reales','Las ventas corresponden al periodo elegido. Productos activos y stock son valores actuales; los agotados se muestran por separado. Un fallo de conexión no se presenta como cero.');
     add('#dashboard-chart','La evolución diaria','Este gráfico siempre muestra los últimos siete días, incluido hoy, aunque cambies el periodo del resumen.');
@@ -34,7 +34,6 @@
     add('#venta-validar','Primero valida, después confirma','Validar consulta precios y stock sin reservar unidades. Confirmar intenta registrar la venta. Si se pierde la respuesta, conserva el mismo pedido y utiliza su recuperación.');
     add('#ficha-vendedor','La ficha del vendedor','Revisa nombre, correo, rol y estado. Los avisos de configuración explican qué operaciones están disponibles. Guardar un perfil y cambiar credenciales son operaciones diferentes.');
     add('#vendedores-buscar','Encuentra a tu equipo','Filtra el directorio por nombre o correo. Los indicadores resumen los perfiles registrados, activos e inactivos.');
-    add('#vendedor-nuevo','Vincula una cuenta existente','Si la persona ya tiene cuenta en Supabase Auth, utiliza su UUID para asociarla a un perfil comercial. Esta opción no crea nuevas credenciales.');
     add('a[href="/Vendedores/Nuevo"]','Crea una cuenta comercial','Agregar vendedor abre la ficha completa. Para crear credenciales el servidor debe tener configurado el acceso administrativo de Auth.');
     add('#vendedores-listado','Consulta y administra perfiles','Desde cada perfil puedes abrir su ficha y consultar sus comprobantes. Otro administrador debe gestionar tu propia cuenta.');
     add('#story-timeline','Recorre nuestra historia','Desplázate por las etapas o utiliza los enlaces de año. El relato y sus fotografías son ficticios; el movimiento se reduce según tus preferencias.');

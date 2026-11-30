@@ -1,28 +1,36 @@
 using System.Security.Claims;
-using System.Text.Json;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.Extensions.Options;
-using Nova.Dtos;
+using Microsoft.AspNetCore.RateLimiting;
+using Npgsql;
 using Nova.Infrastructure;
 using Nova.Models;
+using Nova.Servicios;
 
 namespace Nova.Controllers;
 
 [Route("Login")]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
-public sealed class LoginController(SupabaseAuthService authService, SupabasePersonalService personal, ILogger<LoginController> logger) : Controller
+public sealed class LoginController(IServicioAutenticacion autenticacion, ILogger<LoginController> logger) : Controller
 {
     [AcceptVerbs("GET", "HEAD")]
     [AcceptVerbs("GET", "HEAD", Route = "/")]
-    public IActionResult Index() => User.Identity?.IsAuthenticated == true
-        ? RedirectToPage(User.IsInRole("admin") ? "/Index" : "/Ventas")
-        : View(new LoginInput());
+    public IActionResult Index([FromQuery] int? espera)
+    {
+        if (User.Identity?.IsAuthenticated == true)
+            return RedirectToPage(User.IsInRole("admin") ? "/Index" : "/Ventas");
+        // espera llega cuando el limitador rechazo demasiados intentos de login
+        if (espera is > 0 and <= 3600)
+            ViewData["Toast"] = new ToastMessage(ToastStatus.Warning, "Demasiados intentos",
+                $"Por seguridad se permiten {LimitesSolicitudes.IntentosLoginPorMinuto} intentos por minuto. Espera {espera} segundos e inténtalo de nuevo.");
+        return View(new LoginInput());
+    }
 
     [HttpPost(Name = "SignIn")]
     [ValidateAntiForgeryToken]
+    [EnableRateLimiting(LimitesSolicitudes.PoliticaLogin)]
     public async Task<IActionResult> Index(LoginInput input, CancellationToken cancellationToken)
     {
         if (!ModelState.IsValid)
@@ -32,63 +40,39 @@ public sealed class LoginController(SupabaseAuthService authService, SupabasePer
             return View(input);
         }
 
-        SupabaseLoginResponse? session;
+        UsuarioSesion? usuario;
         try
         {
-            session = await authService.SignInAsync(input.Email, input.Password, cancellationToken);
+            usuario = await autenticacion.ValidarCredencialesAsync(input.Email, input.Password, cancellationToken);
         }
-        catch (OptionsValidationException exception)
-        {
-            logger.LogError("Configuración de Supabase incompleta o inválida: {ValidationErrors}",
-                string.Join("; ", exception.Failures));
-            return ShowError(input, "Falta configurar la conexión con Supabase. Revisa la URL del proyecto y la clave publicable.");
-        }
-        catch (Exception exception) when (exception is HttpRequestException or JsonException
+        catch (Exception exception) when (exception is NpgsqlException or TimeoutException
             || (exception is OperationCanceledException && !cancellationToken.IsCancellationRequested))
         {
-            logger.LogWarning("No se pudo completar el login en Supabase Auth. Tipo de error: {ErrorType}.",
+            logger.LogWarning("No se pudo consultar la base de datos en el login. Tipo de error: {ErrorType}.",
                 exception.GetType().Name);
-            return ShowError(input, "El servicio no está disponible en este momento. Inténtalo de nuevo.");
+            return ShowError(input, "La base de datos no está disponible en este momento. Inténtalo de nuevo.");
         }
 
-        if (session?.User is not { } user || user.Id == Guid.Empty || string.IsNullOrWhiteSpace(user.Email)
-            || string.IsNullOrWhiteSpace(session.AccessToken)
-            || session.ExpiresAt <= DateTimeOffset.UtcNow.ToUnixTimeSeconds()
-            || session.ExpiresAt > 253402300799)
-        {
-            return ShowError(input, "Verifica tus credenciales o inténtalo de nuevo en unos minutos.");
-        }
-
-        PerfilAccesoDto? perfil;
-        try
-        {
-            perfil = await personal.PerfilActivoAsync(user.Id, session.AccessToken, cancellationToken);
-        }
-        catch (Exception ex) when (ex is HttpRequestException or JsonException or OptionsValidationException or SupabaseCatalogoException
-            || ex is OperationCanceledException && !cancellationToken.IsCancellationRequested)
-        {
-            return ShowError(input, "No se pudo verificar tu perfil comercial. Inténtalo de nuevo.");
-        }
-        if (perfil?.Role is not ("admin" or "seller"))
-            return ShowError(input, "Tu correo necesita un perfil comercial activo. Contacta al administrador.");
+        if (usuario is null)
+            return ShowError(input, "Correo o contraseña incorrectos.");
+        if (!usuario.Activo)
+            return ShowError(input, "Tu cuenta está inactiva. Contacta al administrador.");
 
         var properties = new AuthenticationProperties
         {
             IsPersistent = input.RememberMe
         };
-        NovaSessionPolicy.Start(properties, DateTimeOffset.FromUnixTimeSeconds(session.ExpiresAt), DateTimeOffset.UtcNow);
-        if (session.ExpiresIn is > 0)
-            properties.Items["nova:token_lifetime"] = session.ExpiresIn.Value.ToString(System.Globalization.CultureInfo.InvariantCulture);
-        properties.StoreTokens([new AuthenticationToken { Name = "access_token", Value = session.AccessToken }]);
+        var ahora = DateTimeOffset.UtcNow;
+        NovaSessionPolicy.Start(properties, ahora.AddMinutes(NovaSessionPolicy.AbsoluteMinutes), ahora);
 
         const string scheme = CookieAuthenticationDefaults.AuthenticationScheme;
         var identity = new ClaimsIdentity(
-            [new Claim(ClaimTypes.NameIdentifier, user.Id.ToString()), new Claim(ClaimTypes.Email, user.Email),
-                new Claim(ClaimTypes.Role, perfil.Role)], scheme);
+            [new Claim(ClaimTypes.NameIdentifier, usuario.Id.ToString()), new Claim(ClaimTypes.Email, usuario.Correo),
+                new Claim(ClaimTypes.Role, usuario.Rol)], scheme);
         await HttpContext.SignInAsync(scheme, new ClaimsPrincipal(identity), properties);
 
         TempData["LoginSuccess"] = true;
-        return RedirectToPage(perfil.Role == "admin" ? "/Index" : "/Ventas");
+        return RedirectToPage(usuario.Rol == "admin" ? "/Index" : "/Ventas");
     }
 
     [Authorize]

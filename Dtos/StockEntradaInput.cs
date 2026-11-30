@@ -1,5 +1,4 @@
 using System.ComponentModel.DataAnnotations;
-using System.Text.Json.Serialization;
 
 namespace Nova.Dtos;
 
@@ -22,5 +21,3 @@ public sealed class StockEntradaInput
     [StringLength(250)]
     public string? Observaciones { get; set; }
 }
-
-public sealed record StockEntradaDto([property: JsonPropertyName("product_id")] long Id, int Stock);

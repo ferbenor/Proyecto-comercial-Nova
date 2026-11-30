@@ -1,32 +1,32 @@
-using System.Net;
 using System.Text.Json;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.Extensions.Options;
+using Npgsql;
 using Nova.Infrastructure;
+using Nova.Servicios;
 
 namespace Nova.Controllers;
 
+// Base comun de los controladores de la API. Traduce los errores de negocio y de base de
+// datos a respuestas HTTP con un mensaje claro y un codigo estable.
 [Authorize]
 [ApiController]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 public abstract class CatalogoControllerBase : ControllerBase
 {
+    protected Guid UsuarioActual => User.IdUsuario() ?? throw new OperacionException(401, "SESSION_EXPIRED", "La sesión venció. Inicia sesión nuevamente.");
+
     protected async Task<IActionResult> ConsultarAsync(Func<Task<IActionResult>> consulta)
     {
         try { return await consulta(); }
-        catch (SupabaseCatalogoException ex)
+        catch (OperacionException ex)
         {
-            var status = ex.Status is HttpStatusCode.Unauthorized ? 401
-                : ex.Status is HttpStatusCode.Forbidden ? 403 : 502;
-            return Problem(statusCode: status, title: status == 401 ? "La sesión venció. Inicia sesión nuevamente."
-                : status == 403 ? "Tu perfil no tiene permiso para consultar estos datos."
-                : "No se pudo consultar el catálogo en Supabase.");
+            return StatusCode(ex.Estado, new { title = ex.Message, code = ex.Codigo });
         }
-        catch (Exception ex) when (ex is HttpRequestException or JsonException or OptionsValidationException
+        catch (Exception ex) when (ex is NpgsqlException or JsonException or TimeoutException
             || ex is OperationCanceledException && !HttpContext.RequestAborted.IsCancellationRequested)
         {
-            return Problem(statusCode: 503, title: "Supabase no está disponible o falta su configuración. Inténtalo de nuevo.");
+            return StatusCode(503, new { title = "La base de datos no está disponible. Inténtalo de nuevo.", code = "UNCONFIRMED" });
         }
     }
 }

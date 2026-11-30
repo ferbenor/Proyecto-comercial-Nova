@@ -1,6 +1,8 @@
 using System.Globalization;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
+using System.Security.Claims;
+using Nova.Servicios;
 
 namespace Nova.Infrastructure;
 
@@ -30,10 +32,26 @@ public static class NovaSessionPolicy
         properties.ExpiresUtc is not { } expiry || expiry <= now || LastActivity(properties) is not { } last
         || last > now.ToUnixTimeSeconds() + 60 || now.ToUnixTimeSeconds() - last >= IdleSeconds;
 
+    // Se ejecuta en cada solicitud: rechaza la cookie si vencio, si el usuario fue desactivado
+    // o si su rol cambio desde que inicio sesion.
     public static async Task ValidateAsync(CookieValidatePrincipalContext context)
     {
-        if (!IsExpired(context.Properties, DateTimeOffset.UtcNow)) return;
+        var vigente = !IsExpired(context.Properties, DateTimeOffset.UtcNow);
+        if (vigente && context.Principal?.IdUsuario() is { } id)
+        {
+            var personal = context.HttpContext.RequestServices.GetRequiredService<IServicioPersonal>();
+            var perfil = await personal.PerfilActivoAsync(id, context.HttpContext.RequestAborted);
+            vigente = perfil is not null && context.Principal.IsInRole(perfil.Role);
+        }
+        if (vigente) return;
         context.RejectPrincipal();
         await context.HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
     }
+}
+
+public static class UsuarioActualExtensiones
+{
+    // Id del usuario autenticado, tomado de la cookie de sesion.
+    public static Guid? IdUsuario(this ClaimsPrincipal usuario) =>
+        Guid.TryParse(usuario.FindFirstValue(ClaimTypes.NameIdentifier), out var id) ? id : null;
 }

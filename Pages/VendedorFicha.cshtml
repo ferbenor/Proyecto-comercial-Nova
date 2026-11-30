@@ -1,7 +1,6 @@
 @page "/Vendedores/{accion:regex(^(Nuevo|Editar)$)}/{id:guid?}"
 @attribute [Microsoft.AspNetCore.Authorization.Authorize(Roles = "admin")]
 @attribute [Microsoft.AspNetCore.Mvc.ResponseCache(NoStore = true, Location = Microsoft.AspNetCore.Mvc.ResponseCacheLocation.None)]
-@inject Nova.Infrastructure.SupabaseAuthAdminService AuthAdmin
 @{
     Layout = "_WorkspaceLayout";
     var edit = string.Equals(RouteData.Values["accion"]?.ToString(), "Editar", StringComparison.OrdinalIgnoreCase);
@@ -10,7 +9,8 @@
     if (!validRoute) { Response.StatusCode = 404; }
     var title = edit ? "Editar vendedor" : "Nuevo vendedor";
     ViewData["Title"] = "Vendedores";
-    var canManageAuth = AuthAdmin.Disponible;
+    // Las cuentas se guardan en PostgreSQL local, por eso la gestion de credenciales siempre esta disponible.
+    var canManageAuth = true;
 }
 @section Styles {
     <link rel="stylesheet" href="~/css/productos.css" asp-append-version="true">
@@ -44,14 +44,6 @@
             @Html.AntiForgeryToken()
             <input type="hidden" id="ficha-operacion" value="@Guid.NewGuid()">
             <p id="ficha-mensaje" class="ficha__feedback" role="status" hidden></p>
-            @if (!canManageAuth)
-            {
-                <div class="ficha__configuration" id="ficha-auth-required" role="status">
-                    <strong>@(edit ? "Cambios de credenciales no habilitados" : "Creación de cuentas no habilitada")</strong>
-                    <p>@(edit ? "Este servidor permite editar el perfil, pero necesita configurar el acceso administrativo de Supabase Auth para cambiar el correo o la contraseña." : "Este servidor todavía no tiene configurado el acceso para crear usuarios en Supabase Auth. Completar el formulario no habilitará el botón hasta que el administrador configure ese acceso.")</p>
-                    @if (!edit) { <a id="ficha-vincular" asp-page="/Vendedores" asp-route-vincular="true">Vincular una cuenta que ya existe</a> }
-                </div>
-            }
             <fieldset id="ficha-campos" disabled="@(edit)">
                 <section class="ficha__section" aria-labelledby="ficha-personal">
                     <h2 id="ficha-personal"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="7" r="3"/><path d="M5 20v-2a7 7 0 0 1 14 0v2H5Z"/></svg> Información personal y rol</h2>
@@ -106,7 +98,7 @@
             </fieldset>
             <footer class="ficha__footer">
                 <a class="catalogo__secondary" asp-page="/Vendedores">Cancelar</a>
-                <button class="catalogo__primary" id="ficha-guardar" type="submit" disabled="@(edit || !canManageAuth)" aria-describedby="@(!canManageAuth ? "ficha-auth-required" : null)" title="@(!edit && !canManageAuth ? "Falta configurar el acceso administrativo de Supabase Auth en el servidor." : null)">@(edit ? "Guardar cambios" : "Crear vendedor")</button>
+                <button class="catalogo__primary" id="ficha-guardar" type="submit" disabled="@(edit || !canManageAuth)">@(edit ? "Guardar cambios" : "Crear vendedor")</button>
             </footer>
         </form>
         @if (edit && canManageAuth)

@@ -48,7 +48,7 @@
     if (response.status === 401) throw new Error('La sesión venció. Inicia sesión nuevamente.');
     if (!response.ok) {
       const error = await response.json().catch(() => ({}));
-      throw new Error(error.title || 'No se pudo consultar Supabase. Inténtalo de nuevo.');
+      throw new Error(error.title || 'No se pudo consultar la base de datos. Inténtalo de nuevo.');
     }
     return response.json();
   }
@@ -83,7 +83,7 @@
     const name = document.createElement('div');
     name.append(text('span', product.nombre, 'producto__nombre'), text('span', `SKU: ${product.sku}`, 'producto__sku'));
     identity.append(image(product), name); first.append(identity); tr.append(first);
-    tr.append(text('td', product.marca?.name ?? 'Sin marca'), text('td', product.categoria?.name ?? 'Sin categoría'));
+    tr.append(text('td', product.marca?.nombre ?? 'Sin marca'), text('td', product.categoria?.nombre ?? 'Sin categoría'));
     tr.append(text('td', money.format(product.precio), 'numero'));
     tr.append(text('td', `${product.stock} ${product.stock === 1 ? 'unidad' : 'unidades'}`, `numero stock--${product.estado}`));
     const status = document.createElement('td'); status.append(badge(product)); tr.append(status);
@@ -161,7 +161,7 @@
       const data = await get('/api/productos/filtros');
       for (const [id, items] of [['marca', data.marcas], ['categoria', data.categorias]]) {
         const selected = $(id).value;
-        $(id).replaceChildren(new Option(id === 'marca' ? 'Todas las marcas' : 'Todas las categorías', ''), ...items.map(x => new Option(x.name, x.id)));
+        $(id).replaceChildren(new Option(id === 'marca' ? 'Todas las marcas' : 'Todas las categorías', ''), ...items.map(x => new Option(x.nombre, x.id)));
         $(id).value = selected;
         $(id).disabled = false;
       }
@@ -179,7 +179,7 @@
       const product = await get(`/api/productos/${id}`, controller.signal);
       $('detalle-titulo').textContent = product.nombre;
       const dl = document.createElement('dl');
-      for (const [key, value] of [['SKU', product.sku], ['Marca', product.marca?.name ?? 'Sin marca'], ['Categoría', product.categoria?.name ?? 'Sin categoría'], ['Precio', money.format(product.precio)], ['Stock disponible', `${product.stock} unidades`], ['Stock mínimo', `${product.stockMinimo} unidades`], ['Activo', product.activo ? 'Sí' : 'No']]) {
+      for (const [key, value] of [['SKU', product.sku], ['Marca', product.marca?.nombre ?? 'Sin marca'], ['Categoría', product.categoria?.nombre ?? 'Sin categoría'], ['Precio', money.format(product.precio)], ['Stock disponible', `${product.stock} unidades`], ['Stock mínimo', `${product.stockMinimo} unidades`], ['Activo', product.activo ? 'Sí' : 'No']]) {
         dl.append(text('dt', key), text('dd', value));
       }
       $('detalle-contenido').replaceChildren(image(product), badge(product), dl,

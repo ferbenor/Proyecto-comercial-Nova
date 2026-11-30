@@ -143,7 +143,7 @@
     $('vendedor-estado').hidden = !profile;
     $('vendedor-modal-titulo').textContent = profile ? 'Editar vendedor' : 'Agregar vendedor';
     $('vendedor-modal-descripcion').textContent = profile
-      ? profile.email || fullName(profile) : 'Vincula una cuenta de Supabase Auth con su perfil comercial.';
+      ? profile.email || fullName(profile) : 'Actualiza los datos del perfil comercial.';
     if (profile) {
       $('vendedor-nombre').value = profile.nombre;
       $('vendedor-apellido').value = profile.apellido;
@@ -188,7 +188,7 @@
       }
       modal.close();
       window.NovaToasts?.show({ status: 'success', title: selected ? 'Perfil actualizado' : 'Vendedor vinculado',
-        message: selected ? 'Se guardaron los cambios del vendedor.' : 'Ya puede iniciar sesión con su cuenta de Supabase Auth.' });
+        message: selected ? 'Se guardaron los cambios del vendedor.' : 'Ya puede iniciar sesión.' });
       load();
     } catch (error) {
       showError(error instanceof TypeError ? 'Se perdió la conexión. Verifica el directorio antes de repetir el cambio.' : error.message);

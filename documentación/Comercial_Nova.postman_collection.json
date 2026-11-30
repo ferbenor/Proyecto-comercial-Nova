@@ -1,517 +1,783 @@
 {
   "info": {
-    "name": "Comercial Nova — API versionada",
+    "name": "Comercial Nova - API local (PostgreSQL)",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
-    "description": "Configurar credenciales locales. No compartir tokens ni exportar valores sensibles. Las escrituras modifican datos; no ejecutar toda la colección en bloque. Pantalla Productos desplegada y verificada por SQL; HTTP autenticado pendiente."
+    "description": "API del prototipo Comercial Nova con ASP.NET Core MVC y PostgreSQL local.\n\nUso: iniciar la aplicación (.\\iniciar.cmd) y ejecutar las carpetas en orden. La carpeta 1 inicia sesión y guarda el token antifalsificación. Las ventas, ediciones y altas escriben en la base de demostración nova.\n\nLas credenciales de las variables son las cuentas de demostración que crea la aplicación; no usar cuentas reales."
   },
   "variable": [
-    { "key": "dashboard_sale_id", "value": "1" },
-    { "key": "product_image_url", "value": "" },
-    { "key": "storage_object_path", "value": "" },
-    { "key": "storage_user_id", "value": "" },
-    { "key": "storage_object_name", "value": "" },
-    { "key": "trace_cursor", "value": "" },
-    { "key": "staff_operation_id", "value": "" },
-    { "key": "staff_test_password", "value": "" },
     {
-      "key": "venta_request_id",
-      "value": ""
-    },
-    {
-      "key": "nova_base_url",
+      "key": "base_url",
       "value": "http://localhost:5180"
     },
     {
-      "key": "antiforgery_token",
+      "key": "admin_correo",
+      "value": "admin@nova.local"
+    },
+    {
+      "key": "admin_clave",
+      "value": "Admin2026"
+    },
+    {
+      "key": "token",
       "value": ""
     },
     {
-      "key": "base_url",
-      "value": "https://eyxqkniyyctdzxlzslcb.supabase.co"
-    },
-    {
-      "key": "api_key",
-      "value": "sb_publishable_xQotZnOhNRdR_GuwT5zPEQ_M6ocUILb"
-    },
-    {
-      "key": "email",
-      "value": ""
-    },
-    {
-      "key": "password",
-      "value": ""
-    },
-    {
-      "key": "access_token",
-      "value": ""
-    },
-    {
-      "key": "refresh_token",
-      "value": ""
-    },
-    {
-      "key": "product_id",
+      "key": "producto_id",
       "value": "1"
     },
     {
-      "key": "brand_id",
-      "value": "1"
-    },
-    {
-      "key": "category_id",
-      "value": "1"
-    },
-    {
-      "key": "customer_id",
-      "value": "1"
-    },
-    {
-      "key": "profile_id",
+      "key": "cuerpo_edicion",
       "value": ""
     },
     {
-      "key": "sale_id",
-      "value": "1"
+      "key": "venta_uuid",
+      "value": ""
     },
     {
-      "key": "request_id",
-      "value": "550e8400-e29b-41d4-a716-446655440000"
+      "key": "venta_id",
+      "value": ""
+    },
+    {
+      "key": "vendedor_id",
+      "value": ""
     }
   ],
   "item": [
     {
-      "name": "Dashboard administrativo",
-      "description": "Implementación 2026-11-27. Nova usa cookie cifrada; Supabase usa JWT del usuario solo desde servidor. Página /Bienvenida y APIs exigen admin; RPC también comprueba perfil activo. Periodos en America/Guayaquil: hoy, semana desde lunes, mes hasta cierre del día actual. Gráfico siempre últimos siete días. No procesa pagos ni modifica ventas/stock. El tour se inicia solo con clic y no tiene API.",
+      "name": "1. Sesión",
+      "description": "Ejecutar en orden. Postman guarda la cookie Nova.Session automáticamente. Después de iniciar sesión se pide otra página para obtener el token antifalsificación del usuario, que exigen todos los POST y PATCH.",
       "item": [
         {
-          "name": "Nova — resumen y ventas paginadas",
+          "name": "Abrir login (obtiene token)",
           "request": {
             "method": "GET",
             "header": [],
-            "url": "{{nova_base_url}}/api/dashboard?periodo=semana&pagina=1",
-            "description": "Requiere cookie Nova.Session con rol admin; el RPC rechaza admin desactivado/degradado. periodo: hoy|semana|mes; pagina entero 1..100000; 5 filas por página. 200:{period,from,to,generatedAt,page,summary:{salesTotal,salesCount,productsCount,lowStockCount,outOfStockCount},daily:[{date,amount}],topProducts:[{id,name,price,category,units,revenue}],recentSales:[{id,date,total,status,seller}],totalRows}. Ventas/importe/top: completed en periodo; listado incluye completed y cancelled. Productos y stock actuales; low excluye agotados. price del top es actual, no histórico; detalle usa precio vendido. IDs son texto. Daily contiene siete fechas y ceros solo si consulta válida. 400 filtros; 401 sesión; 403 rol/perfil; 502 respuesta externa; 503 conexión/configuración. GET sin antifalsificación; no recibe JWT ni clave desde JS. No hay datos ficticios ni ceros ante error."
-          }
+            "url": {
+              "raw": "{{base_url}}/Login",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "Login"
+              ]
+            },
+            "description": "Devuelve el formulario de inicio de sesión con su token."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Toma el token antifalsificacion del formulario de la pagina",
+                  "const m = pm.response.text().match(/name=\"__RequestVerificationToken\"[^>]*value=\"([^\"]+)\"/);",
+                  "pm.test('La pagina trae token antifalsificacion', () => pm.expect(m).to.not.be.null);",
+                  "if (m) pm.collectionVariables.set('token', m[1]);"
+                ]
+              }
+            }
+          ]
         },
         {
-          "name": "Nova — detalle de venta",
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": "{{nova_base_url}}/api/dashboard/ventas/{{dashboard_sale_id}}",
-            "description": "Cookie Nova.Session, administrador activo. ID positivo bigint. 200:{id,date,total,status,seller,customer,items:[{name,sku,quantity,price,subtotal}]}. Consumidor final cuando no hay cliente; price es unit_price de sale_details. No devuelve correo/identificación del cliente, UUID de operación ni JWT. 400 ID inválido; 401 sesión; 403 rol/perfil; 404 no existe; 502/503 servicio. Registro comercial, no factura ni prueba de cobro."
-          }
-        },
-        {
-          "name": "Supabase — consulta administrativa",
+          "name": "Iniciar sesión como administrador",
           "request": {
             "method": "POST",
-            "url": "{{base_url}}/rest/v1/rpc/nova_dashboard",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/Login",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "Login"
+              ]
+            },
+            "description": "Formulario con correo, clave y token. Si las credenciales son correctas crea la cookie Nova.Session.",
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "Email",
+                  "value": "{{admin_correo}}"
+                },
+                {
+                  "key": "Password",
+                  "value": "{{admin_clave}}"
+                },
+                {
+                  "key": "__RequestVerificationToken",
+                  "value": "{{token}}"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Inicio de sesion correcto', () => {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([200, 302]);",
+                  "  pm.expect(pm.cookies.has('Nova.Session')).to.be.true;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Token del usuario conectado",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/Ventas",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "Ventas"
+              ]
+            },
+            "description": "Pide la pantalla de ventas para tomar el token antifalsificación ligado al usuario que inició sesión."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Toma el token antifalsificacion del formulario de la pagina",
+                  "const m = pm.response.text().match(/name=\"__RequestVerificationToken\"[^>]*value=\"([^\"]+)\"/);",
+                  "pm.test('La pagina trae token antifalsificacion', () => pm.expect(m).to.not.be.null);",
+                  "if (m) pm.collectionVariables.set('token', m[1]);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Consultar mi sesión",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/sesion",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "sesion"
+              ]
+            },
+            "description": "Perfil, rol y tiempos de vencimiento de la sesión."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Registrar actividad",
+          "request": {
+            "method": "POST",
             "header": [
               {
-                "key": "apikey",
-                "value": "{{api_key}}"
-              },
+                "key": "RequestVerificationToken",
+                "value": "{{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/sesion/actividad",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "sesion",
+                "actividad"
+              ]
+            },
+            "description": "Informa actividad del usuario para que no aparezca el aviso de inactividad. No amplía el máximo de 60 minutos."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Actividad registrada', () => pm.expect(pm.response.code).to.be.oneOf([200, 204]));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "2. Ventas",
+      "description": "Flujo del punto de venta. El precio y el vendedor se toman del servidor; el navegador solo envía productos y cantidades.",
+      "item": [
+        {
+          "name": "Buscar productos",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/ventas/productos?buscar=&pagina=1",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "ventas",
+                "productos"
+              ],
+              "query": [
+                {
+                  "key": "buscar",
+                  "value": ""
+                },
+                {
+                  "key": "pagina",
+                  "value": "1"
+                }
+              ]
+            },
+            "description": "Productos activos, 8 por página. Guarda el primero con stock."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200', () => pm.response.to.have.status(200));",
+                  "const d = pm.response.json();",
+                  "const conStock = d.items.find(p => p.stock > 0);",
+                  "if (conStock) pm.collectionVariables.set('producto_id', conStock.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Buscar clientes",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/ventas/clientes?buscar=",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "ventas",
+                "clientes"
+              ],
+              "query": [
+                {
+                  "key": "buscar",
+                  "value": ""
+                }
+              ]
+            },
+            "description": "Hasta 20 clientes. Sin cliente la venta es a consumidor final."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Validar pedido correcto",
+          "request": {
+            "method": "POST",
+            "header": [
               {
-                "key": "Authorization",
-                "value": "Bearer {{access_token}}"
+                "key": "RequestVerificationToken",
+                "value": "{{token}}"
               },
               {
                 "key": "Content-Type",
                 "value": "application/json"
               }
             ],
-            "description": "RPC de lectura SECURITY INVOKER desplegado en nova_dashboard_admin. Ejecutable por authenticated, no anon/PUBLIC; valida auth.uid() y active_role()=admin y conserva RLS. seller/inactivo recibe 403; INVALID_DASHBOARD_FILTER (22023) ante periodo/página inválidos. Respuesta igual a API local. Estos POST son consultas sin escrituras. Ejecución SQL con rol authenticated e identidad emulada probada; HTTP con JWT real pendiente.",
+            "url": {
+              "raw": "{{base_url}}/api/ventas/validar",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "ventas",
+                "validar"
+              ]
+            },
+            "description": "Revisa precios y existencias sin escribir nada en la base.",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"p_period\": \"semana\",\n  \"p_page\": 1\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
+              "raw": "{\n  \"clienteId\": null,\n  \"items\": [\n    {\n      \"productoId\": {{producto_id}},\n      \"cantidad\": 1\n    }\n  ]\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200', () => pm.response.to.have.status(200));",
+                  "pm.test('El pedido es valido', () => pm.expect(pm.response.json().valida).to.be.true);"
+                ]
               }
             }
-          }
+          ]
         },
         {
-          "name": "Supabase — detalle administrativo",
+          "name": "Validar pedido sin stock (operación inválida)",
           "request": {
             "method": "POST",
-            "url": "{{base_url}}/rest/v1/rpc/nova_dashboard_sale",
             "header": [
               {
-                "key": "apikey",
-                "value": "{{api_key}}"
-              },
-              {
-                "key": "Authorization",
-                "value": "Bearer {{access_token}}"
+                "key": "RequestVerificationToken",
+                "value": "{{token}}"
               },
               {
                 "key": "Content-Type",
                 "value": "application/json"
               }
             ],
-            "description": "RPC de lectura con perfil admin activo y RLS; p_id bigint positivo. 200 objeto de detalle o JSON null si no existe (Nova convierte a 404). 403 seller/inactivo; 22023 ID no válido. No escribe ni revela secretos. DDL aplicado en documentación/dashboard.sql.",
+            "url": {
+              "raw": "{{base_url}}/api/ventas/validar",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "ventas",
+                "validar"
+              ]
+            },
+            "description": "Pide más unidades de las que hay. Responde 409 con el error y no modifica nada.",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"p_id\": {{dashboard_sale_id}}\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
+              "raw": "{\n  \"clienteId\": null,\n  \"items\": [\n    {\n      \"productoId\": {{producto_id}},\n      \"cantidad\": 9999\n    }\n  ]\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 409', () => pm.response.to.have.status(409));",
+                  "pm.test('Informa el error de stock', () => pm.expect(pm.response.json().errores.length).to.be.above(0));"
+                ]
               }
             }
-          }
-        }
-      ]
-    },
-    {
-      "name": "Nova local — sesión",
-      "description": "Cookie Nova.Session. Después de la actualización iniciar sesión de nuevo: cookies antiguas sin última actividad son rechazadas. GET no cuenta como actividad. Aviso UI a 120 s, cierre por inactividad a 180 s (también validado en servidor), máximo absoluto de 60 min o expires_at anterior de Supabase. No se cambió configuración remota ni hay refresh automático. Obtener RequestVerificationToken del layout autenticado (GET /Productos o /Vendedores). Ver documentación/Sesion.md.",
-      "item": [
-        {
-          "name": "Consultar mi perfil y vencimientos",
-          "request": { "method": "GET", "header": [{ "key": "Accept", "value": "application/json" }], "url": "{{nova_base_url}}/api/sesion",
-            "description": "200:{nombre,apellido,email,rol,venceEn,tokenVenceEn,tokenDuracionSegundos,ultimaActividad,ahora,avisoSegundos,inactividadSegundos,maximoMinutos}. Timestamps Unix en segundos; duración del token procede de expires_in del login y puede ser null si no se informó. Lee solo el perfil propio activo (profiles.first_name,last_name,role) con JWT de usuario. No devuelve JWT ni actualiza actividad. 401 sesión ausente/vencida; 403 perfil no activo; 502/503 Supabase/configuración. La duración del JWT y el límite absoluto local son conceptos distintos." }
+          ]
         },
         {
-          "name": "Registrar actividad humana sin ampliar límite absoluto",
-          "request": { "method": "POST", "header": [{ "key": "Accept", "value": "application/json" }, { "key": "RequestVerificationToken", "value": "{{antiforgery_token}}" }], "url": "{{nova_base_url}}/api/sesion/actividad",
-            "description": "Sin cuerpo. Requiere cookie válida y antifalsificación. 200:{ultimaActividad,venceEn,ahora}; reemite cookie con última actividad actual y mantiene IssuedUtc, ExpiresUtc y token originales. No renueva JWT, no aumenta el límite de 60 min y no recupera sesiones ya vencidas. 400 CSRF; 401 ausencia/180 s sin actividad o vencimiento absoluto. La UI llama por interacción real, no por un polling que mantenga viva la sesión." }
-        }
-      ]
-    },
-    {
-      "name": "Storage — imágenes de productos",
-      "description": "Bucket product-images configurado el 2026-11-25: lectura pública, 5 MiB, JPEG/PNG/WebP. Solo admin activo puede cargar dentro de catalogo/{auth.uid()}/. SELECT de metadatos solo admin; no hay UPDATE/DELETE ni upsert. Usar fotografías comerciales no confidenciales. No se cambió el plan. No ejecutar cargas en bloque; los archivos ocupan Storage aunque todavía no estén asociados a un producto. Ver documentación/Storage.md y storage_product_images.sql.",
-      "item": [
-        {
-          "name": "Subir imagen desde Nova (multipart)",
+          "name": "Validar cantidad cero",
           "request": {
             "method": "POST",
-            "header": [{ "key": "Accept", "value": "application/json" }, { "key": "RequestVerificationToken", "value": "{{antiforgery_token}}" }],
-            "url": "{{nova_base_url}}/api/productos/imagen",
-            "description": "Nueva API local. Requiere cookie Nova.Session, token antifalsificación obtenido de GET /Productos y perfil admin activo. Seleccionar archivo en Body/form-data, campo archivo. No fijar Content-Type manualmente: Postman genera multipart boundary. Archivo 1..5242880 bytes en JPEG/PNG/WebP; se comprueban MIME y firma/estructura básica, no decodificación completa. Se ignora nombre original y genera ruta catalogo/UUID-USUARIO/UUID-NUEVO.ext. 201:{ruta,url}. El evento guarda product_image_url y storage_object_path; enviar esa URL como imagen al crear/editar el producto. La subida no crea ni modifica productos. 400: archivo/tamaño/MIME/firma/antifalsificación; 401: sesión; 403: perfil; 413: petición >6 MB; 502/503: Storage sin confirmación. Sin reintentos automáticos, sobrescritura o borrado. Una respuesta perdida o cancelar el producto después puede dejar un archivo sin referencia.",
-            "body": { "mode": "formdata", "formdata": [{ "key": "archivo", "type": "file", "src": [] }] }
+            "header": [
+              {
+                "key": "RequestVerificationToken",
+                "value": "{{token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/ventas/validar",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "ventas",
+                "validar"
+              ]
+            },
+            "description": "La validación del DTO rechaza cantidades menores a 1.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"clienteId\": null,\n  \"items\": [\n    {\n      \"productoId\": {{producto_id}},\n      \"cantidad\": 0\n    }\n  ]\n}"
+            }
           },
-          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
-            "if (pm.response.code === 201) {",
-            "  const image = pm.response.json();",
-            "  pm.collectionVariables.set('product_image_url', image.url);",
-            "  pm.collectionVariables.set('storage_object_path', image.ruta);",
-            "  pm.test('URL pública confirmada', () => pm.expect(image.url).to.include('/storage/v1/object/public/product-images/'));",
-            "}"
-          ] } }]
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 400', () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ]
         },
         {
-          "name": "Consultar imagen pública subida",
-          "request": {
-            "method": "GET", "header": [], "url": "{{product_image_url}}",
-            "description": "Lectura pública sin JWT ni cookie. Ejecutar después de una carga o configurar product_image_url con URL existente. 200: bytes de imagen; 404 u otro error Storage si la ruta no existe. Quien conoce esta URL puede leer la fotografía. No usar para documentos personales."
-          }
-        },
-        {
-          "name": "Subida directa Storage (PNG de prueba, admin)",
-          "event": [{ "listen": "prerequest", "script": { "type": "text/javascript", "exec": [
-            "if (!pm.collectionVariables.get('storage_object_name')) pm.collectionVariables.set('storage_object_name', pm.variables.replaceIn('{{$guid}}') + '.png');"
-          ] } }],
+          "name": "Confirmar venta (escribe en la base)",
           "request": {
             "method": "POST",
-            "header": [{ "key": "apikey", "value": "{{api_key}}" }, { "key": "Authorization", "value": "Bearer {{access_token}}" }, { "key": "Content-Type", "value": "image/png" }, { "key": "x-upsert", "value": "false" }],
-            "url": "{{base_url}}/storage/v1/object/product-images/catalogo/{{storage_user_id}}/{{storage_object_name}}",
-            "description": "Storage API real, distinta de Nova. Configurar storage_user_id con el UUID del usuario de ese JWT y seleccionar un PNG <=5 MB en Body/binary. La política exige admin activo y carpeta del mismo usuario. Reutilizar nombre existente no sobrescribe: x-upsert=false y sin política UPDATE. Una carga correcta devuelve respuesta 2xx con metadatos de Storage; lectura pública en {{base_url}}/storage/v1/object/public/product-images/catalogo/{{storage_user_id}}/{{storage_object_name}}. Errores de sesión/permisos 401/403 (algunas respuestas legacy los incluyen en el cuerpo con HTTP400), tamaño/MIME 400/413 y objeto existente 409. Usar preferentemente la API local, que valida contenido y genera el nombre. No hay endpoints locales DELETE ni actualización de archivo en esta entrega.",
-            "body": { "mode": "file", "file": { "src": "" } }
-          }
-        }
-      ]
-    },
-    {
-      "name": "Nova local — ventas",
-      "description": "Pantalla /Ventas y APIs locales con cookie Nova.Session. Reutilizar el login de la carpeta Nova local — catálogo; obtener después el token antifalsificación de /Ventas. Solo usar ventas de prueba autorizadas. No ejecutar registro masivamente: descuenta stock real. Las llamadas de comprobación durante implementación usaron un host aislado con Supabase simulado. Las APIs locales no reciben claves Supabase ni JWT en JavaScript.",
-      "item": [
-        {
-          "name": "Obtener pantalla de venta y antifalsificación",
-          "request": {
-            "method": "GET", "header": [], "url": "{{nova_base_url}}/Ventas",
-            "description": "Cookie Nova.Session. 200 HTML de nueva venta; sin sesión redirige a /Login. El formulario venta-seguridad entrega __RequestVerificationToken para POST validar/registrar en la misma sesión. Incluye ocho tarjetas skeleton al renderizar y navegación responsive. El evento guarda el token local; no exportarlo."
+            "header": [
+              {
+                "key": "RequestVerificationToken",
+                "value": "{{token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/ventas",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "ventas"
+              ]
+            },
+            "description": "Registra la venta en una transacción y descuenta stock. Genera un UUID nuevo en cada ejecución.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"clienteId\": null,\n  \"requestId\": \"{{venta_uuid}}\",\n  \"items\": [\n    {\n      \"productoId\": {{producto_id}},\n      \"cantidad\": 1\n    }\n  ]\n}"
+            }
           },
-          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
-            "const html = pm.response.text();",
-            "const match = html.match(/name=\"__RequestVerificationToken\"[^>]*value=\"([^\"]+)\"/);",
-            "if (match) pm.collectionVariables.set('antiforgery_token', match[1]);",
-            "pm.test('Pantalla de venta autenticada', () => pm.expect(html).to.include('id=\"punto-venta\"'));"
-          ] } }]
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('venta_uuid', pm.variables.replaceIn('{{$guid}}'));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200', () => pm.response.to.have.status(200));",
+                  "const d = pm.response.json();",
+                  "pm.test('Venta nueva', () => pm.expect(d.replayed).to.be.false);",
+                  "pm.collectionVariables.set('venta_id', d.saleId);"
+                ]
+              }
+            }
+          ]
         },
         {
-          "name": "Buscar productos para una venta",
-          "request": {
-            "method": "GET", "header": [{ "key": "Accept", "value": "application/json" }],
-            "url": "{{nova_base_url}}/api/ventas/productos?buscar=&pagina=1",
-            "description": "Cookie Nova.Session. buscar opcional (hasta 120 caracteres), nombre o SKU; categoria opcional (ID positivo); pagina 1..1000000. Consulta productos activos en Supabase, orden name.asc,id.asc, ocho por página y una fila extra para hayMas. Incluye agotados para mostrarlos deshabilitados; no excluye stock bajo. 200:{items:[ProductoDto],pagina,hayMas}. ProductoDto incluye id,nombre,sku,precio,stock,stockMinimo,activo,estado,imagen,marca,categoria,descripcion,marcaId,categoriaId. 400 filtros; 401 sesión; 403 permisos; 502/503 externo. No busca códigos de barras: no hay campo documentado."
-          }
-        },
-        {
-          "name": "Buscar clientes de la venta",
-          "request": {
-            "method": "GET", "header": [], "url": "{{nova_base_url}}/api/ventas/clientes?buscar=",
-            "description": "Cookie Nova.Session. buscar opcional hasta 120 caracteres por nombre. Devuelve hasta 20 filas visibles por RLS, ordenadas por nombre/ID. 200:[{id,name}]. No devuelve correos ni documentos. No seleccionar cliente equivale a clienteId:null (consumidor final). 400 longitud; 401 sesión; 403 permisos; 502/503 externo. No crea clientes."
-          }
-        },
-        {
-          "name": "Validar pedido sin registrar ni descontar stock",
-          "request": {
-            "method": "POST",
-            "header": [{ "key": "Content-Type", "value": "application/json" }, { "key": "RequestVerificationToken", "value": "{{antiforgery_token}}" }],
-            "url": "{{nova_base_url}}/api/ventas/validar",
-            "description": "Cookie Nova.Session y antifalsificación. clienteId opcional positivo o null; items obligatorio, 1..100 productos distintos, productoId positivo y cantidad entera positiva. Consulta productos/precios/stock y visibilidad del cliente con JWT del usuario. Ignora precios/totales enviados por el navegador. 200:{valida:true,total,items:[{productoId,nombre,sku,cantidad,stock,precio,subtotal,imagen}],errores:[]}. 409 usa la misma estructura con valida:false y errores por stock, producto inactivo/no visible o cliente no visible. No reserva unidades y no garantiza precios inmutables hasta confirmar. 400 campos/duplicados/antifalsificación; 401 sesión; 403 permisos; 502/503 externo. Actualización 2026-11-27: stock cero incluye error «no tiene existencias»; cantidad superior informa solicitado/disponible. Ejemplo: con stock 2 y cantidad 3 responde 409, valida:false, errores:[«Stock insuficiente para PRODUCTO: solicitaste 3 y hay 2 unidades disponibles.»]. La UI muestra toast de advertencia y mensaje junto al carrito; no confirma el pedido.",
-            "body": { "mode": "raw", "raw": "{\n  \"clienteId\": null,\n  \"items\": [\n    { \"productoId\": {{product_id}}, \"cantidad\": 1 }\n  ]\n}", "options": { "raw": { "language": "json" } } }
-          }
-        },
-        {
-          "name": "Confirmar venta (escritura, idempotente)",
-          "event": [{ "listen": "prerequest", "script": { "type": "text/javascript", "exec": [
-            "if (!pm.collectionVariables.get('venta_request_id')) pm.collectionVariables.set('venta_request_id', pm.variables.replaceIn('{{$guid}}'));"
-          ] } }],
+          "name": "Reintentar la misma venta (mismo UUID)",
           "request": {
             "method": "POST",
-            "header": [{ "key": "Content-Type", "value": "application/json" }, { "key": "RequestVerificationToken", "value": "{{antiforgery_token}}" }],
-            "url": "{{nova_base_url}}/api/ventas",
-            "description": "ESCRITURA REAL. Cookie Nova.Session, antifalsificación, perfil admin/seller activo. Mismo cuerpo que validar más requestId UUID no vacío. Envía solo p_request_id,p_customer_id,p_items a rpc/register_sale. La base toma precios, descuenta stock y registra venta/detalle/movimientos en una transacción. 200:{saleId,total,replayed}; replayed=true recupera una operación ya confirmada sin duplicarla. Conservar exactamente UUID, cliente y artículos al reintentar tras timeout/error 5xx: NO generar otro UUID para el mismo pedido. El prerequest genera venta_request_id solo si está vacío. Para una venta nueva, vaciar esa variable explícitamente después de resolver la anterior. 409 code INSUFFICIENT_STOCK: revisar cantidades/revalidar; 409 REQUEST_ID_REUSED: UUID usado con otro cuerpo, requiere revisar la operación. 400 datos/referencias/antifalsificación; 401 sesión; 403 perfil; 502/503 resultado no confirmado. No revalidar stock antes de un replay: la venta anterior pudo descontarlo. El total devuelto por el RPC es el definitivo; no hay descuentos, impuestos desglosados, cobros bancarios ni factura fiscal en este contrato. Actualización 2026-11-27: INSUFFICIENT_STOCK durante registro activa toast de advertencia y requiere revisar/revalidar. No cambia el contrato ni la recuperación de resultados inciertos.",
-            "body": { "mode": "raw", "raw": "{\n  \"requestId\": \"{{venta_request_id}}\",\n  \"clienteId\": null,\n  \"items\": [\n    { \"productoId\": {{product_id}}, \"cantidad\": 1 }\n  ]\n}", "options": { "raw": { "language": "json" } } }
-          }
+            "header": [
+              {
+                "key": "RequestVerificationToken",
+                "value": "{{token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/ventas",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "ventas"
+              ]
+            },
+            "description": "Simula un reenvío por falla de red. Devuelve la misma venta con replayed = true y no descuenta otra vez.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"clienteId\": null,\n  \"requestId\": \"{{venta_uuid}}\",\n  \"items\": [\n    {\n      \"productoId\": {{producto_id}},\n      \"cantidad\": 1\n    }\n  ]\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200', () => pm.response.to.have.status(200));",
+                  "const d = pm.response.json();",
+                  "pm.test('Es la misma venta', () => { pm.expect(d.replayed).to.be.true; pm.expect(String(d.saleId)).to.eql(String(pm.collectionVariables.get('venta_id'))); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Comprobante de la venta",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/ventas/{{venta_id}}/comprobante",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "ventas",
+                "{{venta_id}}",
+                "comprobante"
+              ]
+            },
+            "description": "Datos del comprobante imprimible. El vendedor solo ve sus ventas; el administrador ve todas."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Trae el detalle', () => pm.expect(pm.response.json().lineas.length).to.be.above(0));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Confirmar sin token antifalsificación",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/ventas",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "ventas"
+              ]
+            },
+            "description": "Sin el encabezado RequestVerificationToken la solicitud se rechaza.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"clienteId\": null,\n  \"requestId\": \"00000000-0000-0000-0000-000000000001\",\n  \"items\": [\n    {\n      \"productoId\": {{producto_id}},\n      \"cantidad\": 1\n    }\n  ]\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 400', () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ]
         }
       ]
     },
     {
-      "name": "Nova local — catálogo",
-      "description": "API de la aplicación ASP.NET, distinta de la Data API de Supabase. Iniciar Nova. Ejecutar Obtener formulario de login, enviar Login local con email/password propios y obtener el formulario de productos. Postman debe mantener las cookies y seguir redirecciones; los eventos guardan el token antifalsificación del HTML en antiforgery_token. No exportar cookies ni tokens. Las escrituras reales requieren administrador activo y deben usar productos de prueba. La edición de Nova recibe el formulario completo; el PATCH de Supabase puede ser parcial. Ver documentación/Productos.md.",
+      "name": "3. Productos (administrador)",
+      "description": "Catálogo, edición con control de versiones y entradas de stock. Las escrituras requieren rol admin.",
       "item": [
         {
-          "name": "1. Obtener formulario de login local",
-          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
-            "const match = pm.response.text().match(/name=\"__RequestVerificationToken\"[^>]*value=\"([^\"]+)\"/);",
-            "if (match) pm.collectionVariables.set('antiforgery_token', match[1]);",
-            "pm.test('Formulario disponible', () => pm.expect(pm.response.code).to.eql(200));"
-          ] } }],
-          "request": { "method": "GET", "header": [], "url": "{{nova_base_url}}/Login", "description": "GET público. Devuelve HTML y cookie de antifalsificación. El evento extrae __RequestVerificationToken. Si ya hay sesión puede redirigir a bienvenida; para escribir refrescar el token con GET /Productos." }
-        },
-        {
-          "name": "2. Login local (cookie de Nova)",
+          "name": "Listar productos",
           "request": {
-            "method": "POST",
-            "header": [{ "key": "Content-Type", "value": "application/x-www-form-urlencoded" }],
-            "url": "{{nova_base_url}}/Login",
-            "description": "Envía el formulario con el token y cookie del paso anterior. Requiere credenciales de Supabase Auth y perfil Nova activo (admin/seller). Login válido 302 crea Nova.Session con el rol comercial. Formulario rechazado puede responder HTML 200 con aviso. 400 si falla antifalsificación. Después ejecutar GET /Productos para obtener el token asociado a la identidad autenticada.",
-            "body": { "mode": "urlencoded", "urlencoded": [
-              { "key": "Email", "value": "{{email}}", "type": "text" },
-              { "key": "Password", "value": "{{password}}", "type": "text" },
-              { "key": "RememberMe", "value": "false", "type": "text" },
-              { "key": "__RequestVerificationToken", "value": "{{antiforgery_token}}", "type": "text" }
-            ] }
-          }
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/productos?pagina=1&tamano=10",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "productos"
+              ],
+              "query": [
+                {
+                  "key": "pagina",
+                  "value": "1"
+                },
+                {
+                  "key": "tamano",
+                  "value": "10"
+                }
+              ]
+            },
+            "description": "Filtros opcionales: buscar, marca, categoria, estado (disponible, bajo, agotado, inactivo)."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
         },
         {
-          "name": "3. Obtener formulario de productos y token",
-          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
-            "const match = pm.response.text().match(/name=\"__RequestVerificationToken\"[^>]*value=\"([^\"]+)\"/);",
-            "if (match) pm.collectionVariables.set('antiforgery_token', match[1]);",
-            "pm.test('Catálogo autenticado', () => pm.expect(pm.response.text()).to.include('id=\"producto-form\"'));"
-          ] } }],
-          "request": { "method": "GET", "header": [], "url": "{{nova_base_url}}/Productos", "description": "Requiere Nova.Session en el cookie jar de Postman. Devuelve el catálogo y modal Razor con el token para RequestVerificationToken en POST/PATCH. Sin sesión redirige a /Login. Obtener el token después de autenticar; el token previo al login no debe reutilizarse con otra identidad." }
-        },
-        {
-          "name": "Detalle local para edición",
-          "request": { "method": "GET", "header": [{ "key": "Accept", "value": "application/json" }], "url": "{{nova_base_url}}/api/productos/{{product_id}}", "description": "Cookie Nova.Session. 200: id,nombre,sku,precio,stock,stockMinimo,activo,estado,imagen,marca,categoria,descripcion,marcaId,categoriaId. 401: sesión ausente/vencida; 403: permisos; 404: producto inexistente o no visible; 502/503: servicio externo. Marca/categoría pueden ser null. Descripción e IDs permiten precargar el editor." }
-        },
-        {
-          "name": "Selectores activos locales",
-          "request": { "method": "GET", "header": [], "url": "{{nova_base_url}}/api/productos/filtros?activos=true", "description": "Cookie Nova.Session. activos=true limita marcas y categorías a filas activas. Sin parámetro conserva el comportamiento de filtros del catálogo. 200: {marcas:[{id,name}],categorias:[{id,name}]}; 401/403/502/503 según sesión/permisos/disponibilidad." }
-        },
-        {
-          "name": "Crear producto desde Nova",
+          "name": "Indicadores del inventario",
           "request": {
-            "method": "POST",
-            "header": [{ "key": "Content-Type", "value": "application/json" }, { "key": "RequestVerificationToken", "value": "{{antiforgery_token}}" }],
-            "url": "{{nova_base_url}}/api/productos",
-            "description": "Requiere cookie Nova.Session, token antifalsificación de esa sesión y perfil admin activo. 201: {id} y Location del detalle. Obligatorios: nombre 3-200 caracteres, sku 1-80, categoriaId/marcaId positivos, precio >0 con hasta 2 decimales. stockMinimo entero >=0 (default 2); activo default true; descripcion opcional <=250; imagen opcional <=2048, HTTPS o ruta local absoluta segura. No enviar stock. 400: validación/antifalsificación/referencias; 401: sesión; 403: permisos; 409: SKU repetido; 502/503: externo. No reintentar automáticamente; si se pierde la conexión comprobar el catálogo por SKU.",
-            "body": { "mode": "raw", "raw": "{\n  \"nombre\": \"Producto de prueba\",\n  \"sku\": \"TEST-NOVA-001\",\n  \"categoriaId\": 1,\n  \"marcaId\": 1,\n  \"precio\": 10.25,\n  \"stockMinimo\": 2,\n  \"activo\": true,\n  \"descripcion\": \"Descripción opcional\",\n  \"imagen\": null\n}", "options": { "raw": { "language": "json" } } }
-          }
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/productos/kpi",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "productos",
+                "kpi"
+              ]
+            },
+            "description": "Total, disponibles, stock bajo y agotados."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
         },
         {
-          "name": "Editar producto desde Nova",
+          "name": "Marcas y categorías",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/productos/filtros?activos=true",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "productos",
+                "filtros"
+              ],
+              "query": [
+                {
+                  "key": "activos",
+                  "value": "true"
+                }
+              ]
+            },
+            "description": "Opciones para los selectores."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Detalle de producto (guarda la versión)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/productos/{{producto_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "productos",
+                "{{producto_id}}"
+              ]
+            },
+            "description": "Devuelve el producto con su número de versión y prepara el cuerpo de la edición."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200', () => pm.response.to.have.status(200));",
+                  "const p = pm.response.json();",
+                  "const c = { nombre: p.nombre, sku: p.sku, categoriaId: p.categoriaId, marcaId: p.marcaId, precio: p.precio, stockMinimo: p.stockMinimo, activo: p.activo, descripcion: p.descripcion, imagen: p.imagen, version: p.version };",
+                  "pm.collectionVariables.set('cuerpo_edicion', JSON.stringify(c, null, 2));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Editar producto con la versión leída",
           "request": {
             "method": "PATCH",
-            "header": [{ "key": "Content-Type", "value": "application/json" }, { "key": "RequestVerificationToken", "value": "{{antiforgery_token}}" }],
-            "url": "{{nova_base_url}}/api/productos/{{product_id}}",
-            "description": "API local nueva. Requiere cookie Nova.Session, antifalsificación y administrador activo. product_id debe ser positivo. Recibe el formulario completo con las validaciones del alta; tomar valores actuales de GET detalle antes de editar. sku se requiere por DTO compartido, pero se ignora en el PATCH saliente: permanece inmutable; stock nunca se escribe. imagen=null desvincula imagen sin borrar Storage. Envía PATCH /rest/v1/products?id=eq.ID&select=id con JWT del usuario y Prefer:return=representation. 200:{id}; 400: campos/antifalsificación/referencias; 401: sesión; 403: permisos; 404: ninguna fila actualizada (inexistente o no autorizada); 409: conflicto; 502/503: externo. No hay reintentos automáticos ni API local de ajustes o carga de imágenes en esta entrega.",
-            "body": { "mode": "raw", "raw": "{\n  \"nombre\": \"Producto actualizado\",\n  \"sku\": \"SKU-ACTUAL\",\n  \"categoriaId\": 1,\n  \"marcaId\": 1,\n  \"precio\": 499.99,\n  \"stockMinimo\": 5,\n  \"activo\": true,\n  \"descripcion\": \"Descripción actualizada\",\n  \"imagen\": null\n}", "options": { "raw": { "language": "json" } } }
-          }
-        }
-      ]
-    },
-    {
-      "name": "Nova local — entradas de inventario",
-      "description": "Reutiliza el login mediante cookie y la obtención del token antifalsificación de Nova local — catálogo. Usa un producto de prueba, porque la operación registra un movimiento de inventario.",
-      "item": [
-        {
-          "name": "Agregar stock desde Nova",
-          "request": {
-            "method": "POST",
-            "header": [{ "key": "Content-Type", "value": "application/json" }, { "key": "RequestVerificationToken", "value": "{{antiforgery_token}}" }],
-            "url": "{{nova_base_url}}/api/productos/{{product_id}}/stock",
-            "description": "Requiere cookie Nova.Session, token antifalsificación y perfil administrador activo. product_id positivo. cantidad: entero positivo hasta 2147483647, incluido el total resultante en ese límite. motivo: Ingreso de mercadería, Devolución, Corrección de inventario u Otro. puntoIngreso opcional hasta 100 caracteres y observaciones opcionales hasta 250. Ambos se adjuntan al motivo del movimiento y se muestran en trazabilidad. 200: {id,stock} confirmado por adjust_stock. 400: campos/antifalsificación, 401: sesión, 403: permisos, 409: producto inexistente o total fuera de rango, 502/503: confirmación incierta. Ante una respuesta incierta, verifica el historial antes de registrar nuevamente el ingreso.",
-            "body": { "mode": "raw", "raw": "{\n  \"cantidad\": 5,\n  \"motivo\": \"Ingreso de mercadería\",\n  \"puntoIngreso\": \"Bodega central\",\n  \"observaciones\": \"Lote de prueba\"\n}", "options": { "raw": { "language": "json" } } }
-          }
-        },
-        {
-          "name": "Consultar trazabilidad",
-          "request": {
-            "method": "GET", "header": [], "url": "{{nova_base_url}}/api/productos/{{product_id}}/trazabilidad",
-            "description": "API local con Nova.Session y administrador activo. product_id positivo. Para la siguiente página añade ?antesDe={{trace_cursor}} con el valor de siguiente. 200: {producto:{nombre,sku,alta},siguiente,items:[{tipo,fecha,cantidad,stockAnterior,stockNuevo,motivo,responsable,venta}]}, hasta 20 filas por ID descendente. venta es null o {id,estado,vendedor,comprador}; comprador puede ser null. 400 parámetros, 401 sesión, 403 permisos, 404 producto, 502/503 externo."
-          }
-        }
-      ]
-    },
-    {
-      "name": "Nova local — vendedores",
-      "description": "Usar la sesión de un administrador activo obtenida con el login de Nova local — catálogo. Las escrituras deben usar cuentas y perfiles de prueba.",
-      "item": [
-        {
-          "name": "Cerrar sesión de Nova",
-          "request": {
-            "method": "POST", "url": "{{nova_base_url}}/Login/Salir",
-            "header": [{ "key": "RequestVerificationToken", "value": "{{antiforgery_token}}" }],
-            "description": "Cookie Nova.Session y token antifalsificación obtenido tras iniciar sesión. Sin cuerpo. 302 elimina la cookie local y dirige a login. Sin sesión redirige a /Login; 400 antifalsificación inválida."
-          }
-        },
-        {
-          "name": "Obtener token antifalsificación de Vendedores",
-          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["const match = pm.response.text().match(/name=\"__RequestVerificationToken\"[^>]*value=\"([^\"]+)\"/);", "if (pm.response.code === 200 && match) pm.collectionVariables.set('antiforgery_token', match[1]);"] } }],
-          "request": { "method": "GET", "header": [], "url": "{{nova_base_url}}/Vendedores", "description": "Cookie Nova.Session. 200 HTML con token para POST/PATCH. Sin sesión redirige a /Login. 403 sin rol administrador." }
-        },
-        {
-          "name": "Listar perfiles comerciales",
-          "request": { "method": "GET", "header": [], "url": "{{nova_base_url}}/api/vendedores", "description": "Cookie Nova.Session y administrador activo. 200 {total,activos,inactivos,items:[{id,nombre,apellido,email,role,activo,ventas,total}]}. Métricas acumuladas de ventas completadas. 401 sesión; 403 permisos; 502/503 Supabase." }
-        },
-        {
-          "name": "Vincular vendedor",
-          "request": {
-            "method": "POST", "url": "{{nova_base_url}}/api/vendedores",
-            "header": [{ "key": "Content-Type", "value": "application/json" }, { "key": "RequestVerificationToken", "value": "{{antiforgery_token}}" }],
-            "description": "Cookie Nova.Session y administrador activo. usuarioId es un User UID de Supabase Auth con correo confirmado y contraseña. nombre/apellido: 1 a 80 caracteres. 201 {id}. 400 datos/antifalsificación; 401 sesión; 403 permisos; 409 usuario no vinculable; 502/503 confirmación incierta.",
-            "body": { "mode": "raw", "raw": "{\"usuarioId\":\"{{profile_id}}\",\"nombre\":\"Vendedor\",\"apellido\":\"Prueba\"}", "options": { "raw": { "language": "json" } } }
-          }
-        },
-        {
-          "name": "Editar o desactivar vendedor",
-          "request": {
-            "method": "PATCH", "url": "{{nova_base_url}}/api/vendedores/{{profile_id}}",
-            "header": [{ "key": "Content-Type", "value": "application/json" }, { "key": "RequestVerificationToken", "value": "{{antiforgery_token}}" }],
-            "description": "Cookie Nova.Session y administrador activo. profile_id debe ser un UUID de perfil seller. nombre y apellido de 1 a 80 caracteres, activo booleano obligatorio. 200 {id}; 400 datos/antifalsificación; 401 sesión; 403 permisos; 404 perfil no editable; 502/503 confirmación incierta.",
-            "body": { "mode": "raw", "raw": "{\"nombre\":\"Vendedor\",\"apellido\":\"Prueba\",\"activo\":false}", "options": { "raw": { "language": "json" } } }
-          }
-        }
-      ]
-    },
-    {
-      "name": "Nova local — fichas de cuenta",
-      "description": "Administrador activo con Nova.Session y antifalsificación obtenida de /Vendedores. Usar cuentas de prueba y valores locales de contraseña. El alta y los cambios de credenciales dependen de la configuración de Auth Admin en el servidor.",
-      "item": [
-        {
-          "name": "Detalle de cuenta",
-          "request": { "method": "GET", "header": [], "url": "{{nova_base_url}}/api/vendedores/{{profile_id}}", "description": "UUID de perfil. 200 {id,nombre,apellido,email,role,activo,ventas,total,propio}. 401 sesión; 403 permisos; 404 perfil; 502/503 externo." }
-        },
-        {
-          "name": "Desglose de comprobantes",
-          "request": { "method": "GET", "header": [], "url": "{{nova_base_url}}/api/vendedores/{{profile_id}}/comprobantes", "description": "UUID de perfil y antesDe opcional con cursor siguiente previo. 200 {siguiente,items:[{id,fecha,total}]}, hasta 20 ventas completadas por ID descendente. 400 cursor; 401 sesión; 403 permisos; 502/503 externo." }
-        },
-        {
-          "name": "Crear cuenta",
-          "request": {
-            "method": "POST", "url": "{{nova_base_url}}/api/vendedores/alta",
-            "header": [{ "key": "Content-Type", "value": "application/json" }, { "key": "RequestVerificationToken", "value": "{{antiforgery_token}}" }],
-            "description": "operacionId UUID nuevo para el alta y mismo UUID para recuperar una interrupción. Nombres de 1 a 80, correo válido, rol seller/admin, activo booleano, clave y confirmacion iguales con al menos 8 caracteres y un número, máximo 72 bytes. 201 {id}; 400 datos/CSRF; 401 sesión; 403 permisos; 409 conflicto; 502/503 externo o Auth Admin sin configurar.",
-            "body": { "mode": "raw", "raw": "{\"operacionId\":\"{{staff_operation_id}}\",\"nombre\":\"Vendedor\",\"apellido\":\"Prueba\",\"email\":\"{{email}}\",\"rol\":\"seller\",\"activo\":true,\"clave\":\"{{staff_test_password}}\",\"confirmacion\":\"{{staff_test_password}}\"}", "options": { "raw": { "language": "json" } } }
-          }
-        },
-        {
-          "name": "Editar cuenta",
-          "request": {
-            "method": "PATCH", "url": "{{nova_base_url}}/api/vendedores/{{profile_id}}/cuenta",
-            "header": [{ "key": "Content-Type", "value": "application/json" }, { "key": "RequestVerificationToken", "value": "{{antiforgery_token}}" }],
-            "description": "UUID de otro perfil. Nombres de 1 a 80, correo válido, rol seller/admin y activo booleano. 200 {id}; 400 datos/CSRF; 401 sesión; 403 permisos o cuenta propia; 404 perfil; 409 conflicto de correo; 502/503 confirmación incierta o Auth Admin sin configurar.",
-            "body": { "mode": "raw", "raw": "{\"nombre\":\"Vendedor\",\"apellido\":\"Prueba\",\"email\":\"{{email}}\",\"rol\":\"seller\",\"activo\":false}", "options": { "raw": { "language": "json" } } }
-          }
-        },
-        {
-          "name": "Restablecer contraseña",
-          "request": {
-            "method": "POST", "url": "{{nova_base_url}}/api/vendedores/{{profile_id}}/clave",
-            "header": [{ "key": "Content-Type", "value": "application/json" }, { "key": "RequestVerificationToken", "value": "{{antiforgery_token}}" }],
-            "description": "UUID de otro perfil. Clave y confirmación iguales, mínimo 8 caracteres y un número, máximo 72 bytes. 204 sin cuerpo; 400 validación/CSRF; 401 sesión; 403 permisos o cuenta propia; 404 perfil; 502/503 externo.",
-            "body": { "mode": "raw", "raw": "{\"clave\":\"{{staff_test_password}}\",\"confirmacion\":\"{{staff_test_password}}\"}", "options": { "raw": { "language": "json" } } }
-          }
-        }
-      ]
-    },
-    {
-      "name": "Supabase — directorio y vinculación",
-      "item": [
-        {
-          "name": "Completar alta o actualizar perfil comercial",
-          "request": {
-            "method": "POST", "url": "{{base_url}}/rest/v1/rpc/nova_complete_staff_account",
-            "header": [{ "key": "apikey", "value": "{{api_key}}" }, { "key": "Authorization", "value": "Bearer {{access_token}}" }, { "key": "Content-Type", "value": "application/json" }],
-            "description": "JWT de administrador activo. nova_complete_staff_account requiere que Auth vincule el UUID al administrador que inició el alta. nova_update_staff_profile usa el mismo cuerpo, conserva RLS y excluye la cuenta propia. 200 UUID; 400 datos; 401 JWT; 403 permisos; 404 perfil inexistente al editar; 409 perfil incompatible al completar.",
-            "body": { "mode": "raw", "raw": "{\"p_id\":\"{{profile_id}}\",\"p_first_name\":\"Vendedor\",\"p_last_name\":\"Prueba\",\"p_role\":\"seller\",\"p_active\":true}", "options": { "raw": { "language": "json" } } }
-          }
-        },
-        {
-          "name": "Consultar directorio comercial",
-          "request": {
-            "method": "GET", "url": "{{base_url}}/rest/v1/rpc/nova_seller_directory?order=last_name.asc,first_name.asc,id.asc&limit=200&offset=0",
-            "header": [{ "key": "apikey", "value": "{{api_key}}" }, { "key": "Authorization", "value": "Bearer {{access_token}}" }],
-            "description": "Data API directa con JWT de administrador activo. 200 array de id,first_name,last_name,email,role,is_active,sales_count,total. Soporta order, limit y offset. 401 JWT; 403 rol; fallos externos 5xx."
-          }
-        },
-        {
-          "name": "Vincular cuenta Auth a perfil seller",
-          "request": {
-            "method": "POST", "url": "{{base_url}}/rest/v1/rpc/nova_link_seller",
-            "header": [{ "key": "apikey", "value": "{{api_key}}" }, { "key": "Authorization", "value": "Bearer {{access_token}}" }, { "key": "Content-Type", "value": "application/json" }],
-            "description": "Data API directa con JWT de administrador activo. p_auth_id UUID, p_first_name/p_last_name 1 a 80 caracteres. 200 UUID del perfil; 400 nombre; 401 JWT; 403 permisos; 409 cuenta no vinculable o duplicada; fallos externos 5xx. Usar cuenta de prueba.",
-            "body": { "mode": "raw", "raw": "{\"p_auth_id\":\"{{profile_id}}\",\"p_first_name\":\"Vendedor\",\"p_last_name\":\"Prueba\"}", "options": { "raw": { "language": "json" } } }
-          }
-        }
-      ]
-    },
-    {
-      "name": "Autenticación",
-      "item": [
-        {
-          "name": "Iniciar sesión",
-          "request": {
-            "method": "POST",
-            "description": "",
             "header": [
               {
-                "key": "apikey",
-                "value": "{{api_key}}"
+                "key": "RequestVerificationToken",
+                "value": "{{token}}"
               },
               {
                 "key": "Content-Type",
                 "value": "application/json"
               }
             ],
-            "url": "{{base_url}}/auth/v1/token?grant_type=password",
+            "url": {
+              "raw": "{{base_url}}/api/productos/{{producto_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "productos",
+                "{{producto_id}}"
+              ]
+            },
+            "description": "Primer empleado: guarda con la versión que leyó. Responde la versión nueva.",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"email\": \"{{email}}\",\n  \"password\": \"{{password}}\"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
+              "raw": "{{cuerpo_edicion}}"
             }
           },
           "event": [
@@ -520,40 +786,41 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "if (pm.response.code === 200) {",
-                  " const data = pm.response.json();",
-                  " pm.collectionVariables.set('access_token', data.access_token);",
-                  " pm.collectionVariables.set('refresh_token', data.refresh_token);",
-                  "}"
+                  "pm.test('Responde 200', () => pm.response.to.have.status(200));"
                 ]
               }
             }
           ]
         },
         {
-          "name": "Renovar token",
+          "name": "Editar con versión vieja (conflicto)",
           "request": {
-            "method": "POST",
-            "description": "",
+            "method": "PATCH",
             "header": [
               {
-                "key": "apikey",
-                "value": "{{api_key}}"
+                "key": "RequestVerificationToken",
+                "value": "{{token}}"
               },
               {
                 "key": "Content-Type",
                 "value": "application/json"
               }
             ],
-            "url": "{{base_url}}/auth/v1/token?grant_type=refresh_token",
+            "url": {
+              "raw": "{{base_url}}/api/productos/{{producto_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "productos",
+                "{{producto_id}}"
+              ]
+            },
+            "description": "Segundo empleado: envía la misma versión, que ya cambió. Responde 409 CONFLICTO_VERSION y no sobrescribe.",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"refresh_token\": \"{{refresh_token}}\"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
+              "raw": "{{cuerpo_edicion}}"
             }
           },
           "event": [
@@ -562,1184 +829,392 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "if (pm.response.code === 200) {",
-                  " const data = pm.response.json();",
-                  " pm.collectionVariables.set('access_token', data.access_token);",
-                  " pm.collectionVariables.set('refresh_token', data.refresh_token);",
-                  "}"
+                  "pm.test('Responde 409', () => pm.response.to.have.status(409));",
+                  "pm.test('Codigo CONFLICTO_VERSION', () => pm.expect(pm.response.json().code).to.eql('CONFLICTO_VERSION'));"
                 ]
               }
             }
           ]
         },
         {
-          "name": "Usuario actual",
+          "name": "Entrada de stock",
           "request": {
-            "method": "GET",
-            "description": "",
+            "method": "POST",
             "header": [
               {
-                "key": "apikey",
-                "value": "{{api_key}}"
+                "key": "RequestVerificationToken",
+                "value": "{{token}}"
               },
               {
-                "key": "Authorization",
-                "value": "Bearer {{access_token}}"
+                "key": "Content-Type",
+                "value": "application/json"
               }
             ],
-            "url": "{{base_url}}/auth/v1/user"
-          }
-        }
-      ]
-    },
-    {
-      "name": "Productos",
-      "item": [
-        {
-          "name": "Listar paginado",
-          "request": {
-            "method": "GET",
-            "description": "",
-            "header": [
-              {
-                "key": "apikey",
-                "value": "{{api_key}}"
-              },
-              {
-                "key": "Authorization",
-                "value": "Bearer {{access_token}}"
-              },
-              {
-                "key": "Prefer",
-                "value": "count=exact"
+            "url": {
+              "raw": "{{base_url}}/api/productos/{{producto_id}}/stock",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "productos",
+                "{{producto_id}}",
+                "stock"
+              ]
+            },
+            "description": "Suma unidades y registra el movimiento. Motivos: Ingreso de mercadería, Devolución, Corrección de inventario, Otro.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"cantidad\": 5,\n  \"motivo\": \"Ingreso de mercadería\",\n  \"puntoIngreso\": \"Bodega principal\",\n  \"observaciones\": \"Prueba desde Postman\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200', () => pm.response.to.have.status(200));"
+                ]
               }
-            ],
-            "url": "{{base_url}}/rest/v1/products?select=*,brands(id,name),categories(id,name)&is_active=eq.true&order=id.asc&limit=10&offset=0"
-          }
+            }
+          ]
         },
         {
-          "name": "Por ID",
+          "name": "Trazabilidad del producto",
           "request": {
             "method": "GET",
-            "description": "",
-            "header": [
-              {
-                "key": "apikey",
-                "value": "{{api_key}}"
-              },
-              {
-                "key": "Authorization",
-                "value": "Bearer {{access_token}}"
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/productos/{{producto_id}}/trazabilidad",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "productos",
+                "{{producto_id}}",
+                "trazabilidad"
+              ]
+            },
+            "description": "Historial de entradas y ventas del producto."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200', () => pm.response.to.have.status(200));"
+                ]
               }
-            ],
-            "url": "{{base_url}}/rest/v1/products?id=eq.{{product_id}}"
-          }
-        },
-        {
-          "name": "Por marca",
-          "request": {
-            "method": "GET",
-            "description": "",
-            "header": [
-              {
-                "key": "apikey",
-                "value": "{{api_key}}"
-              },
-              {
-                "key": "Authorization",
-                "value": "Bearer {{access_token}}"
-              }
-            ],
-            "url": "{{base_url}}/rest/v1/products?brand_id=eq.{{brand_id}}"
-          }
-        },
-        {
-          "name": "Por categoría",
-          "request": {
-            "method": "GET",
-            "description": "",
-            "header": [
-              {
-                "key": "apikey",
-                "value": "{{api_key}}"
-              },
-              {
-                "key": "Authorization",
-                "value": "Bearer {{access_token}}"
-              }
-            ],
-            "url": "{{base_url}}/rest/v1/products?category_id=eq.{{category_id}}"
-          }
-        },
-        {
-          "name": "Buscar nombre o SKU",
-          "request": {
-            "method": "GET",
-            "description": "",
-            "header": [
-              {
-                "key": "apikey",
-                "value": "{{api_key}}"
-              },
-              {
-                "key": "Authorization",
-                "value": "Bearer {{access_token}}"
-              }
-            ],
-            "url": "{{base_url}}/rest/v1/products?or=(name.ilike.*PS5*,sku.ilike.*PS5*)"
-          }
-        },
-        {
-          "name": "Buscar nombre",
-          "request": {
-            "method": "GET",
-            "description": "",
-            "header": [
-              {
-                "key": "apikey",
-                "value": "{{api_key}}"
-              },
-              {
-                "key": "Authorization",
-                "value": "Bearer {{access_token}}"
-              }
-            ],
-            "url": "{{base_url}}/rest/v1/products?name=ilike.*PlayStation*"
-          }
-        },
-        {
-          "name": "Buscar SKU",
-          "request": {
-            "method": "GET",
-            "description": "",
-            "header": [
-              {
-                "key": "apikey",
-                "value": "{{api_key}}"
-              },
-              {
-                "key": "Authorization",
-                "value": "Bearer {{access_token}}"
-              }
-            ],
-            "url": "{{base_url}}/rest/v1/products?sku=eq.PS5-001"
-          }
-        },
-        {
-          "name": "Con existencias",
-          "request": {
-            "method": "GET",
-            "description": "",
-            "header": [
-              {
-                "key": "apikey",
-                "value": "{{api_key}}"
-              },
-              {
-                "key": "Authorization",
-                "value": "Bearer {{access_token}}"
-              }
-            ],
-            "url": "{{base_url}}/rest/v1/products?stock=gt.0&is_active=eq.true"
-          }
-        },
-        {
-          "name": "Agotados",
-          "request": {
-            "method": "GET",
-            "description": "",
-            "header": [
-              {
-                "key": "apikey",
-                "value": "{{api_key}}"
-              },
-              {
-                "key": "Authorization",
-                "value": "Bearer {{access_token}}"
-              }
-            ],
-            "url": "{{base_url}}/rest/v1/products?stock=eq.0&is_active=eq.true"
-          }
+            }
+          ]
         },
         {
           "name": "Crear producto",
           "request": {
             "method": "POST",
-            "description": "Requiere perfil administrador activo (RLS) y JWT de usuario. Obligatorios: category_id, brand_id, sku, name y price > 0. minimum_stock >= 0 (default 2). Opcionales verificados en esquema: description, image_path e is_active (default true). No enviar stock: inicia en cero y se modifica mediante RPC adjust_stock. SKU único. Prefer: return=representation devuelve las filas creadas. La pantalla de Nova admite descripción de hasta 250 caracteres y una URL HTTPS de imagen; la carga a Storage sigue pendiente.",
             "header": [
               {
-                "key": "apikey",
-                "value": "{{api_key}}"
-              },
-              {
-                "key": "Authorization",
-                "value": "Bearer {{access_token}}"
+                "key": "RequestVerificationToken",
+                "value": "{{token}}"
               },
               {
                 "key": "Content-Type",
                 "value": "application/json"
-              },
-              {
-                "key": "Prefer",
-                "value": "return=representation"
               }
             ],
-            "url": "{{base_url}}/rest/v1/products",
+            "url": {
+              "raw": "{{base_url}}/api/productos",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "productos"
+              ]
+            },
+            "description": "Crea un producto nuevo. El SKU no puede repetirse.",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"category_id\": 1,\n  \"brand_id\": 1,\n  \"sku\": \"TEST-001\",\n  \"name\": \"Prueba\",\n  \"price\": 10,\n  \"minimum_stock\": 2\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
+              "raw": "{\n  \"nombre\": \"Producto de prueba Postman\",\n  \"sku\": \"NOVA-PST-{{$randomInt}}\",\n  \"categoriaId\": 1,\n  \"marcaId\": 1,\n  \"precio\": 15.5,\n  \"stockMinimo\": 2,\n  \"activo\": true,\n  \"descripcion\": \"Creado desde Postman\",\n  \"imagen\": null\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 201', () => pm.response.to.have.status(201));"
+                ]
               }
             }
-          }
-        },
-        {
-          "name": "Editar producto",
-          "request": {
-            "method": "PATCH",
-            "description": "Data API de Supabase (no API local): JWT de usuario, apikey y administrador activo por RLS. PATCH /products?id=eq.ID permite campos comerciales parciales; ejemplo cambia precio. Otros campos usados por Nova: category_id,brand_id,name,description,minimum_stock,is_active,image_path. Prefer:return=representation devuelve array; [] no confirma una actualización. No modificar stock directamente: usar adjust_stock. El editor de Nova no modifica sku y usa PATCH /api/productos/ID con cookie y antifalsificación, documentado en la carpeta Nova local. Fallos de permisos 401/403, referencias o checks 400 y conflictos 409 pueden propagarse desde PostgREST.",
-            "header": [
-              {
-                "key": "apikey",
-                "value": "{{api_key}}"
-              },
-              {
-                "key": "Authorization",
-                "value": "Bearer {{access_token}}"
-              },
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              },
-              {
-                "key": "Prefer",
-                "value": "return=representation"
-              }
-            ],
-            "url": "{{base_url}}/rest/v1/products?id=eq.{{product_id}}",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"price\": 550\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          }
-        },
-        {
-          "name": "Desactivar producto",
-          "request": {
-            "method": "PATCH",
-            "description": "",
-            "header": [
-              {
-                "key": "apikey",
-                "value": "{{api_key}}"
-              },
-              {
-                "key": "Authorization",
-                "value": "Bearer {{access_token}}"
-              },
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              },
-              {
-                "key": "Prefer",
-                "value": "return=representation"
-              }
-            ],
-            "url": "{{base_url}}/rest/v1/products?id=eq.{{product_id}}",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"is_active\": false\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          }
+          ]
         }
       ]
     },
     {
-      "name": "brands",
+      "name": "4. Panel administrativo",
+      "description": "Solo administradores.",
       "item": [
         {
-          "name": "Listar",
+          "name": "Resumen del periodo",
           "request": {
             "method": "GET",
-            "description": "",
-            "header": [
-              {
-                "key": "apikey",
-                "value": "{{api_key}}"
-              },
-              {
-                "key": "Authorization",
-                "value": "Bearer {{access_token}}"
-              }
-            ],
-            "url": "{{base_url}}/rest/v1/brands"
-          }
-        },
-        {
-          "name": "Crear",
-          "request": {
-            "method": "POST",
-            "description": "",
-            "header": [
-              {
-                "key": "apikey",
-                "value": "{{api_key}}"
-              },
-              {
-                "key": "Authorization",
-                "value": "Bearer {{access_token}}"
-              },
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              },
-              {
-                "key": "Prefer",
-                "value": "return=representation"
-              }
-            ],
-            "url": "{{base_url}}/rest/v1/brands",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"name\": \"Prueba\"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/dashboard?periodo=semana&pagina=1",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "dashboard"
+              ],
+              "query": [
+                {
+                  "key": "periodo",
+                  "value": "semana"
+                },
+                {
+                  "key": "pagina",
+                  "value": "1"
                 }
+              ]
+            },
+            "description": "periodo: hoy, semana o mes."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200', () => pm.response.to.have.status(200));"
+                ]
               }
             }
-          }
+          ]
         },
         {
-          "name": "Editar",
+          "name": "Detalle de una venta",
           "request": {
-            "method": "PATCH",
-            "description": "",
-            "header": [
-              {
-                "key": "apikey",
-                "value": "{{api_key}}"
-              },
-              {
-                "key": "Authorization",
-                "value": "Bearer {{access_token}}"
-              },
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              },
-              {
-                "key": "Prefer",
-                "value": "return=representation"
-              }
-            ],
-            "url": "{{base_url}}/rest/v1/brands?id=eq.{{brand_id}}",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"description\": \"Prueba\"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/dashboard/ventas/{{venta_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "dashboard",
+                "ventas",
+                "{{venta_id}}"
+              ]
+            },
+            "description": "Cabecera y detalle de la venta."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200', () => pm.response.to.have.status(200));"
+                ]
               }
             }
-          }
+          ]
         }
       ]
     },
     {
-      "name": "categories",
+      "name": "5. Vendedores (administrador)",
+      "description": "Administración de cuentas. Las claves se guardan con hash.",
       "item": [
         {
-          "name": "Listar",
+          "name": "Listar vendedores",
           "request": {
             "method": "GET",
-            "description": "",
-            "header": [
-              {
-                "key": "apikey",
-                "value": "{{api_key}}"
-              },
-              {
-                "key": "Authorization",
-                "value": "Bearer {{access_token}}"
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/vendedores",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "vendedores"
+              ]
+            },
+            "description": "Perfiles con su estado y rol. Guarda el primer vendedor."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200', () => pm.response.to.have.status(200));",
+                  "const d = pm.response.json();",
+                  "const lista = Array.isArray(d) ? d : (d.items || []);",
+                  "const s = lista.find(x => x.role === 'seller');",
+                  "if (s) pm.collectionVariables.set('vendedor_id', s.id);"
+                ]
               }
-            ],
-            "url": "{{base_url}}/rest/v1/categories"
-          }
+            }
+          ]
         },
         {
-          "name": "Crear",
+          "name": "Detalle de vendedor",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/vendedores/{{vendedor_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "vendedores",
+                "{{vendedor_id}}"
+              ]
+            },
+            "description": "Datos de la cuenta."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Ventas del vendedor",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/vendedores/{{vendedor_id}}/comprobantes",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "vendedores",
+                "{{vendedor_id}}",
+                "comprobantes"
+              ]
+            },
+            "description": "Ventas registradas por el vendedor."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Crear cuenta de vendedor",
           "request": {
             "method": "POST",
-            "description": "",
             "header": [
               {
-                "key": "apikey",
-                "value": "{{api_key}}"
-              },
-              {
-                "key": "Authorization",
-                "value": "Bearer {{access_token}}"
+                "key": "RequestVerificationToken",
+                "value": "{{token}}"
               },
               {
                 "key": "Content-Type",
                 "value": "application/json"
-              },
-              {
-                "key": "Prefer",
-                "value": "return=representation"
               }
             ],
-            "url": "{{base_url}}/rest/v1/categories",
+            "url": {
+              "raw": "{{base_url}}/api/vendedores/alta",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "vendedores",
+                "alta"
+              ]
+            },
+            "description": "Crea una cuenta nueva. La clave debe tener al menos 8 caracteres y un número.",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"name\": \"Prueba\"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
+              "raw": "{\n  \"operacionId\": \"{{$guid}}\",\n  \"nombre\": \"Prueba\",\n  \"apellido\": \"Postman\",\n  \"email\": \"prueba{{$randomInt}}@nova.local\",\n  \"rol\": \"seller\",\n  \"activo\": true,\n  \"clave\": \"Prueba2026\",\n  \"confirmacion\": \"Prueba2026\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Cuenta creada', () => pm.expect(pm.response.code).to.be.oneOf([200, 201]));"
+                ]
               }
             }
-          }
-        },
-        {
-          "name": "Editar",
-          "request": {
-            "method": "PATCH",
-            "description": "",
-            "header": [
-              {
-                "key": "apikey",
-                "value": "{{api_key}}"
-              },
-              {
-                "key": "Authorization",
-                "value": "Bearer {{access_token}}"
-              },
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              },
-              {
-                "key": "Prefer",
-                "value": "return=representation"
-              }
-            ],
-            "url": "{{base_url}}/rest/v1/categories?id=eq.{{category_id}}",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"description\": \"Prueba\"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          }
+          ]
         }
       ]
     },
     {
-      "name": "customers",
+      "name": "6. Cerrar sesión",
+      "description": "Termina la sesión del usuario.",
       "item": [
         {
-          "name": "Listar",
-          "request": {
-            "method": "GET",
-            "description": "",
-            "header": [
-              {
-                "key": "apikey",
-                "value": "{{api_key}}"
-              },
-              {
-                "key": "Authorization",
-                "value": "Bearer {{access_token}}"
-              }
-            ],
-            "url": "{{base_url}}/rest/v1/customers"
-          }
-        },
-        {
-          "name": "Crear",
+          "name": "Cerrar sesión",
           "request": {
             "method": "POST",
-            "description": "",
-            "header": [
-              {
-                "key": "apikey",
-                "value": "{{api_key}}"
-              },
-              {
-                "key": "Authorization",
-                "value": "Bearer {{access_token}}"
-              },
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              },
-              {
-                "key": "Prefer",
-                "value": "return=representation"
-              }
-            ],
-            "url": "{{base_url}}/rest/v1/customers",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/Login/Salir",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "Login",
+                "Salir"
+              ]
+            },
+            "description": "Elimina la cookie de sesión.",
             "body": {
-              "mode": "raw",
-              "raw": "{\n  \"name\": \"Prueba\"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "__RequestVerificationToken",
+                  "value": "{{token}}"
                 }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Sesion cerrada', () => pm.expect(pm.response.code).to.be.oneOf([200, 302]));"
+                ]
               }
             }
-          }
-        },
-        {
-          "name": "Editar",
-          "request": {
-            "method": "PATCH",
-            "description": "",
-            "header": [
-              {
-                "key": "apikey",
-                "value": "{{api_key}}"
-              },
-              {
-                "key": "Authorization",
-                "value": "Bearer {{access_token}}"
-              },
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              },
-              {
-                "key": "Prefer",
-                "value": "return=representation"
-              }
-            ],
-            "url": "{{base_url}}/rest/v1/customers?id=eq.{{customer_id}}",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"name\": \"Cliente actualizado\"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          }
-        }
-      ]
-    },
-    {
-      "name": "Vendedores",
-      "item": [
-        {
-          "name": "Listar",
-          "request": {
-            "method": "GET",
-            "description": "",
-            "header": [
-              {
-                "key": "apikey",
-                "value": "{{api_key}}"
-              },
-              {
-                "key": "Authorization",
-                "value": "Bearer {{access_token}}"
-              }
-            ],
-            "url": "{{base_url}}/rest/v1/profiles"
-          }
-        },
-        {
-          "name": "Editar",
-          "request": {
-            "method": "PATCH",
-            "description": "",
-            "header": [
-              {
-                "key": "apikey",
-                "value": "{{api_key}}"
-              },
-              {
-                "key": "Authorization",
-                "value": "Bearer {{access_token}}"
-              },
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              },
-              {
-                "key": "Prefer",
-                "value": "return=representation"
-              }
-            ],
-            "url": "{{base_url}}/rest/v1/profiles?id=eq.{{profile_id}}",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"first_name\": \"Nombre\"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          }
-        }
-      ]
-    },
-    {
-      "name": "Ventas",
-      "item": [
-        {
-          "name": "Listar",
-          "request": {
-            "method": "GET",
-            "description": "",
-            "header": [
-              {
-                "key": "apikey",
-                "value": "{{api_key}}"
-              },
-              {
-                "key": "Authorization",
-                "value": "Bearer {{access_token}}"
-              }
-            ],
-            "url": "{{base_url}}/rest/v1/sales?order=created_at.desc"
-          }
-        },
-        {
-          "name": "Detalle",
-          "request": {
-            "method": "GET",
-            "description": "",
-            "header": [
-              {
-                "key": "apikey",
-                "value": "{{api_key}}"
-              },
-              {
-                "key": "Authorization",
-                "value": "Bearer {{access_token}}"
-              }
-            ],
-            "url": "{{base_url}}/rest/v1/sales?id=eq.{{sale_id}}&select=*,sale_details(*)"
-          }
-        },
-        {
-          "name": "Detalles",
-          "request": {
-            "method": "GET",
-            "description": "",
-            "header": [
-              {
-                "key": "apikey",
-                "value": "{{api_key}}"
-              },
-              {
-                "key": "Authorization",
-                "value": "Bearer {{access_token}}"
-              }
-            ],
-            "url": "{{base_url}}/rest/v1/sale_details?sale_id=eq.{{sale_id}}"
-          }
-        },
-        {
-          "name": "Registrar",
-          "request": {
-            "method": "POST",
-            "description": "RPC existente verificado por lectura de su definición el 2026-11-25. Requiere JWT de admin/seller activo. p_request_id UUID, p_customer_id bigint o null, p_items array de 1..100 {product_id,quantity>0}. La implementación agrupa productos, bloquea por UUID, usa precios del catálogo, descuenta existencias y escribe sales/sale_details/stock_movements en una transacción. Retorna objeto {sale_id,total,replayed}. Mismo UUID y mismo pedido recupera el resultado con replayed:true; otro cuerpo retorna HTTP409 REQUEST_ID_REUSED. Stock insuficiente/inactivo/inexistente retorna HTTP409 INSUFFICIENT_STOCK y revierte la operación. Perfil no autorizado:403 ACCESS_DENIED. No enviar precios del navegador ni actualizar stock directamente. No se ejecutó este RPC contra datos reales en la implementación de la pantalla; pruebas en host simulado. Nova lo expone mediante POST /api/ventas (cookie+antifalsificación), documentado en la carpeta Nova local — ventas. Verificación adicional 2026-11-27: definición remota confirma UPDATE condicional stock>=cantidad y CHECK stock>=0. Seis casos del RPC real aprobados mediante identidad emulada en sesión administrativa y transacción revertida: cero, exceso, válida, replay, UUID distinto pedido y rollback multilínea. Script versionado documentación/pruebas/ventas_stock.sql. No equivale a HTTP con JWT, prueba de RLS ni carga concurrente.",
-            "header": [
-              {
-                "key": "apikey",
-                "value": "{{api_key}}"
-              },
-              {
-                "key": "Authorization",
-                "value": "Bearer {{access_token}}"
-              },
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": "{{base_url}}/rest/v1/rpc/register_sale",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"p_request_id\": \"{{request_id}}\",\n  \"p_customer_id\": null,\n  \"p_items\": [\n    {\n      \"product_id\": 1,\n      \"quantity\": 1\n    }\n  ]\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          }
-        },
-        {
-          "name": "Ventas por vendedor",
-          "request": {
-            "method": "GET",
-            "description": "",
-            "header": [
-              {
-                "key": "apikey",
-                "value": "{{api_key}}"
-              },
-              {
-                "key": "Authorization",
-                "value": "Bearer {{access_token}}"
-              }
-            ],
-            "url": "{{base_url}}/rest/v1/sales?seller_id=eq.{{profile_id}}"
-          }
-        }
-      ]
-    },
-    {
-      "name": "Inventario",
-      "item": [
-        {
-          "name": "Movimientos",
-          "request": {
-            "method": "GET",
-            "description": "",
-            "header": [
-              {
-                "key": "apikey",
-                "value": "{{api_key}}"
-              },
-              {
-                "key": "Authorization",
-                "value": "Bearer {{access_token}}"
-              }
-            ],
-            "url": "{{base_url}}/rest/v1/stock_movements?order=created_at.desc"
-          }
-        },
-        {
-          "name": "Entrada",
-          "request": {
-            "method": "POST",
-            "description": "",
-            "header": [
-              {
-                "key": "apikey",
-                "value": "{{api_key}}"
-              },
-              {
-                "key": "Authorization",
-                "value": "Bearer {{access_token}}"
-              },
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": "{{base_url}}/rest/v1/rpc/adjust_stock",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"p_product_id\": 1,\n  \"p_movement_type\": \"entry\",\n  \"p_quantity\": 1,\n  \"p_reason\": \"Prueba\"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          }
-        },
-        {
-          "name": "Salida",
-          "request": {
-            "method": "POST",
-            "description": "",
-            "header": [
-              {
-                "key": "apikey",
-                "value": "{{api_key}}"
-              },
-              {
-                "key": "Authorization",
-                "value": "Bearer {{access_token}}"
-              },
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": "{{base_url}}/rest/v1/rpc/adjust_stock",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"p_product_id\": 1,\n  \"p_movement_type\": \"exit\",\n  \"p_quantity\": 1,\n  \"p_reason\": \"Prueba\"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          }
-        }
-      ]
-    },
-    {
-      "name": "Dashboard",
-      "item": [
-        {
-          "name": "get_dashboard_summary",
-          "request": {
-            "method": "POST",
-            "description": "",
-            "header": [
-              {
-                "key": "apikey",
-                "value": "{{api_key}}"
-              },
-              {
-                "key": "Authorization",
-                "value": "Bearer {{access_token}}"
-              },
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": "{{base_url}}/rest/v1/rpc/get_dashboard_summary",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"p_from\": \"2026-11-01T00:00:00-05:00\",\n  \"p_to\": \"2026-12-01T00:00:00-05:00\"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          }
-        },
-        {
-          "name": "get_top_products",
-          "request": {
-            "method": "POST",
-            "description": "",
-            "header": [
-              {
-                "key": "apikey",
-                "value": "{{api_key}}"
-              },
-              {
-                "key": "Authorization",
-                "value": "Bearer {{access_token}}"
-              },
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": "{{base_url}}/rest/v1/rpc/get_top_products",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"p_from\": \"2026-11-01T00:00:00-05:00\",\n  \"p_to\": \"2026-12-01T00:00:00-05:00\"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          }
-        },
-        {
-          "name": "get_seller_statistics",
-          "request": {
-            "method": "POST",
-            "description": "",
-            "header": [
-              {
-                "key": "apikey",
-                "value": "{{api_key}}"
-              },
-              {
-                "key": "Authorization",
-                "value": "Bearer {{access_token}}"
-              },
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": "{{base_url}}/rest/v1/rpc/get_seller_statistics",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"p_from\": \"2026-11-01T00:00:00-05:00\",\n  \"p_to\": \"2026-12-01T00:00:00-05:00\"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          }
-        }
-      ]
-    },
-    {
-      "name": "Pantalla Productos — SQL verificado",
-      "item": [
-        {
-          "name": "KPI inventario",
-          "request": {
-            "method": "GET",
-            "header": [
-              {
-                "key": "apikey",
-                "value": "{{api_key}}"
-              },
-              {
-                "key": "Authorization",
-                "value": "Bearer {{access_token}}"
-              }
-            ],
-            "url": "{{base_url}}/rest/v1/rpc/get_inventory_summary",
-            "description": "Desplegado; verificado por SQL. Prueba HTTP autenticada pendiente. Ver Productos.md."
-          }
-        },
-        {
-          "name": "Listado paginado",
-          "request": {
-            "method": "GET",
-            "header": [
-              {
-                "key": "apikey",
-                "value": "{{api_key}}"
-              },
-              {
-                "key": "Authorization",
-                "value": "Bearer {{access_token}}"
-              },
-              {
-                "key": "Prefer",
-                "value": "count=exact"
-              }
-            ],
-            "url": "{{base_url}}/rest/v1/vw_product_catalog?is_active=eq.true&order=id.asc&limit=10&offset=0",
-            "description": "Desplegado; verificado por SQL. Prueba HTTP autenticada pendiente. Ver Productos.md."
-          }
-        },
-        {
-          "name": "Marcas activas",
-          "request": {
-            "method": "GET",
-            "header": [
-              {
-                "key": "apikey",
-                "value": "{{api_key}}"
-              },
-              {
-                "key": "Authorization",
-                "value": "Bearer {{access_token}}"
-              }
-            ],
-            "url": "{{base_url}}/rest/v1/brands?select=id,name&is_active=eq.true&order=name.asc",
-            "description": "Desplegado; verificado por SQL. Prueba HTTP autenticada pendiente. Ver Productos.md."
-          }
-        },
-        {
-          "name": "Categorías activas",
-          "request": {
-            "method": "GET",
-            "header": [
-              {
-                "key": "apikey",
-                "value": "{{api_key}}"
-              },
-              {
-                "key": "Authorization",
-                "value": "Bearer {{access_token}}"
-              }
-            ],
-            "url": "{{base_url}}/rest/v1/categories?select=id,name&is_active=eq.true&order=name.asc",
-            "description": "Desplegado; verificado por SQL. Prueba HTTP autenticada pendiente. Ver Productos.md."
-          }
-        },
-        {
-          "name": "Detalle por ID",
-          "request": {
-            "method": "GET",
-            "header": [
-              {
-                "key": "apikey",
-                "value": "{{api_key}}"
-              },
-              {
-                "key": "Authorization",
-                "value": "Bearer {{access_token}}"
-              }
-            ],
-            "url": "{{base_url}}/rest/v1/vw_product_catalog?id=eq.{{product_id}}",
-            "description": "Desplegado; verificado por SQL. Prueba HTTP autenticada pendiente. Ver Productos.md."
-          }
-        },
-        {
-          "name": "Por marca",
-          "request": {
-            "method": "GET",
-            "header": [
-              {
-                "key": "apikey",
-                "value": "{{api_key}}"
-              },
-              {
-                "key": "Authorization",
-                "value": "Bearer {{access_token}}"
-              }
-            ],
-            "url": "{{base_url}}/rest/v1/vw_product_catalog?is_active=eq.true&brand_id=eq.{{brand_id}}&order=id.asc",
-            "description": "Desplegado; verificado por SQL. Prueba HTTP autenticada pendiente. Ver Productos.md."
-          }
-        },
-        {
-          "name": "Por categoría",
-          "request": {
-            "method": "GET",
-            "header": [
-              {
-                "key": "apikey",
-                "value": "{{api_key}}"
-              },
-              {
-                "key": "Authorization",
-                "value": "Bearer {{access_token}}"
-              }
-            ],
-            "url": "{{base_url}}/rest/v1/vw_product_catalog?is_active=eq.true&category_id=eq.{{category_id}}&order=id.asc",
-            "description": "Desplegado; verificado por SQL. Prueba HTTP autenticada pendiente. Ver Productos.md."
-          }
-        },
-        {
-          "name": "Buscar nombre o SKU",
-          "request": {
-            "method": "GET",
-            "header": [
-              {
-                "key": "apikey",
-                "value": "{{api_key}}"
-              },
-              {
-                "key": "Authorization",
-                "value": "Bearer {{access_token}}"
-              }
-            ],
-            "url": "{{base_url}}/rest/v1/vw_product_catalog?is_active=eq.true&or=(name.ilike.*PS5*,sku.ilike.*PS5*)&order=id.asc",
-            "description": "Desplegado; verificado por SQL. Prueba HTTP autenticada pendiente. Ver Productos.md."
-          }
-        },
-        {
-          "name": "available",
-          "request": {
-            "method": "GET",
-            "header": [
-              {
-                "key": "apikey",
-                "value": "{{api_key}}"
-              },
-              {
-                "key": "Authorization",
-                "value": "Bearer {{access_token}}"
-              }
-            ],
-            "url": "{{base_url}}/rest/v1/vw_product_catalog?is_active=eq.true&stock_status=eq.available&order=id.asc",
-            "description": "Desplegado; verificado por SQL. Prueba HTTP autenticada pendiente. Ver Productos.md."
-          }
-        },
-        {
-          "name": "low_stock",
-          "request": {
-            "method": "GET",
-            "header": [
-              {
-                "key": "apikey",
-                "value": "{{api_key}}"
-              },
-              {
-                "key": "Authorization",
-                "value": "Bearer {{access_token}}"
-              }
-            ],
-            "url": "{{base_url}}/rest/v1/vw_product_catalog?is_active=eq.true&stock_status=eq.low_stock&order=id.asc",
-            "description": "Desplegado; verificado por SQL. Prueba HTTP autenticada pendiente. Ver Productos.md."
-          }
-        },
-        {
-          "name": "out_of_stock",
-          "request": {
-            "method": "GET",
-            "header": [
-              {
-                "key": "apikey",
-                "value": "{{api_key}}"
-              },
-              {
-                "key": "Authorization",
-                "value": "Bearer {{access_token}}"
-              }
-            ],
-            "url": "{{base_url}}/rest/v1/vw_product_catalog?is_active=eq.true&stock_status=eq.out_of_stock&order=id.asc",
-            "description": "Desplegado; verificado por SQL. Prueba HTTP autenticada pendiente. Ver Productos.md."
-          }
-        },
-        {
-          "name": "Filtros combinados",
-          "request": {
-            "method": "GET",
-            "header": [
-              {
-                "key": "apikey",
-                "value": "{{api_key}}"
-              },
-              {
-                "key": "Authorization",
-                "value": "Bearer {{access_token}}"
-              }
-            ],
-            "url": "{{base_url}}/rest/v1/vw_product_catalog?is_active=eq.true&brand_id=eq.1&category_id=eq.3&stock_status=eq.available&order=id.asc",
-            "description": "Desplegado; verificado por SQL. Prueba HTTP autenticada pendiente. Ver Productos.md."
-          }
-        },
-        {
-          "name": "Segunda página",
-          "request": {
-            "method": "GET",
-            "header": [
-              {
-                "key": "apikey",
-                "value": "{{api_key}}"
-              },
-              {
-                "key": "Authorization",
-                "value": "Bearer {{access_token}}"
-              },
-              {
-                "key": "Prefer",
-                "value": "count=exact"
-              }
-            ],
-            "url": "{{base_url}}/rest/v1/vw_product_catalog?is_active=eq.true&order=id.asc&limit=5&offset=5",
-            "description": "Desplegado; verificado por SQL. Prueba HTTP autenticada pendiente. Ver Productos.md."
-          }
+          ]
         }
       ]
     }
