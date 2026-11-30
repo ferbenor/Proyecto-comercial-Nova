@@ -74,7 +74,7 @@ Implementación: `Infrastructure/NovaSessionPolicy.cs` (servidor) y el diálogo 
 - Se cuenta por usuario y no por IP porque en el local todos los equipos comparten la IP pública.
 - Al superar el límite la API responde `429` con `Retry-After` y `{ "title": "...", "code": "DEMASIADAS_SOLICITUDES" }`. El formulario de login redirige a `/Login?espera=N`, que muestra el aviso «Demasiados intentos».
 - Los archivos estáticos (`wwwroot`) no cuentan, porque `UseStaticFiles` responde antes del limitador.
-- Si se publica detrás de un proxy, hay que agregar `UseForwardedHeaders` para que la IP sea la del cliente.
+- El sitio publicado está detrás del proxy de Cloudflare. `Infrastructure/ProxyCloudflare.cs` toma la IP del visitante del encabezado `CF-Connecting-IP`, pero solo si la conexión viene de una red de Cloudflare; desde otra IP ese encabezado se ignora y no se puede falsificar.
 
 ## 6. Pruebas
 

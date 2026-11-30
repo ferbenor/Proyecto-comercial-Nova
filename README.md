@@ -66,6 +66,8 @@ Requisitos del servidor, una sola vez:
 3. `appsettings.Local.json` en la carpeta del sitio con la clave de PostgreSQL del servidor. Si no existe, el primer deploy lo crea desde el ejemplo y deja el sitio fuera de línea hasta que se escriba la clave. Ese archivo, las imágenes subidas (`wwwroot/uploads`) y la base de datos no se tocan en los siguientes deploys.
 4. Ejecutar el script como administrador la primera vez, para dar permiso de escritura en `wwwroot\uploads` al grupo de aplicaciones.
 
+El sitio publicado (`nova.sisfac.com`) pasa por el proxy de Cloudflare, que da la protección contra DDoS y fuerza HTTPS. La aplicación toma la IP real del visitante de `CF-Connecting-IP` solo cuando la conexión viene de Cloudflare, para que el límite de solicitudes cuente por visitante. También sirve `/.well-known/acme-challenge/` desde la carpeta del sitio para que Let's Encrypt pueda renovar el certificado.
+
 ## Usuarios de prueba
 
 | Rol | Correo | Clave |

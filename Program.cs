@@ -24,6 +24,8 @@ builder.Services.AddSingleton<ServicioClaves>();
 builder.Services.AddSingleton<InicializadorBaseDatos>();
 // Limites de solicitudes por minuto: 5 intentos de login y un tope general por usuario o IP.
 builder.Services.AgregarLimitesSolicitudes();
+// IP real del visitante cuando el sitio esta detras de Cloudflare.
+builder.Services.AgregarProxyCloudflare();
 
 // Inyeccion de dependencias: los controladores reciben interfaces, no clases concretas.
 builder.Services.AddScoped<IServicioAutenticacion, ServicioAutenticacion>();
@@ -60,6 +62,7 @@ var app = builder.Build();
 // Crea la base, aplica el esquema y carga datos de demostracion antes de atender solicitudes.
 await app.Services.GetRequiredService<InicializadorBaseDatos>().EjecutarAsync();
 
+app.UsarProxyCloudflare();
 app.UseStaticFiles();
 app.UseRouting();
 app.UseAuthentication();
