@@ -48,3 +48,4 @@ Clave de PostgreSQL en `appsettings.Local.json` (`BaseDatos:Clave`, se crea copi
 - 2026-11-30: se eliminó `documentación/historico-supabase/`. Nuevos `Guia_de_defensa.md` y colección de Postman para la API local.
 - 2026-11-30: límite de solicitudes (rate limiting) en login y API. El informe ya no menciona Supabase: justifica PostgreSQL directamente y agrega la sección 5.7.
 - 2026-11-30: diagrama de clases (`evidencias/fig_diagrama_clases.png`, Figura 2 del informe), tabla de 6 integrantes con un solo expositor, `Guia_del_equipo.md` (mapa del código), guion de 10 diapositivas en la guía de defensa e imágenes de productos en `documentación/imagenes_productos/` (Wikimedia Commons, créditos en `CREDITOS.md`).
+- 2026-11-30: `deploy.bat` publica en IIS (`deploy.bat [destino] [grupo]`, por defecto `C:\sitios\nova`). `appsettings.Local.json` se lee en todos los entornos (antes solo en Development) y no se publica; tampoco se publican `wwwroot/uploads` ni `documentación`.

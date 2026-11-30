@@ -49,6 +49,23 @@ Abrir `http://localhost:5180`. Al iniciar, la aplicación:
 2. Aplica `Datos/esquema.sql` (tablas, restricciones, funciones del panel). Es idempotente.
 3. Carga datos de demostración solo si no existen (no reinicia el stock).
 
+## Publicar en IIS
+
+`deploy.bat` publica la aplicación en un sitio de IIS del servidor:
+
+```powershell
+.\deploy.bat C:\sitios\nova nova
+```
+
+El primer parámetro es la carpeta del sitio y el segundo el grupo de aplicaciones de IIS (por defecto `C:\sitios\nova` y `nova`). El script pone el sitio fuera de línea con `app_offline.htm`, ejecuta `dotnet publish` en Release, revisa la configuración y vuelve a ponerlo en línea.
+
+Requisitos del servidor, una sola vez:
+
+1. ASP.NET Core 10 Hosting Bundle y PostgreSQL 16.
+2. Un sitio de IIS propio (por ejemplo `nova.midominio.com`) que apunte a la carpeta, con HTTPS. La aplicación debe estar en la raíz del sitio, no en un subdirectorio, porque las pantallas llaman a `/api/...`. Sin HTTPS no se puede iniciar sesión, porque en producción la cookie de sesión solo viaja cifrada.
+3. `appsettings.Local.json` en la carpeta del sitio con la clave de PostgreSQL del servidor. Si no existe, el primer deploy lo crea desde el ejemplo y deja el sitio fuera de línea hasta que se escriba la clave. Ese archivo, las imágenes subidas (`wwwroot/uploads`) y la base de datos no se tocan en los siguientes deploys.
+4. Ejecutar el script como administrador la primera vez, para dar permiso de escritura en `wwwroot\uploads` al grupo de aplicaciones.
+
 ## Usuarios de prueba
 
 | Rol | Correo | Clave |

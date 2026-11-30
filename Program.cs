@@ -7,12 +7,11 @@ using Nova.Servicios;
 
 var builder = WebApplication.CreateBuilder(args);
 
-if (builder.Environment.IsDevelopment())
-{
-    builder.Configuration.AddJsonFile("appsettings.Local.json", optional: true)
-        .AddEnvironmentVariables()
-        .AddCommandLine(args);
-}
+// La clave de la base va en appsettings.Local.json (no se versiona ni se publica) en desarrollo y en el servidor.
+// Las variables de entorno y la linea de comandos se vuelven a agregar para que tengan prioridad sobre ese archivo.
+builder.Configuration.AddJsonFile("appsettings.Local.json", optional: true)
+    .AddEnvironmentVariables()
+    .AddCommandLine(args);
 
 builder.Services.AddControllersWithViews();
 builder.Services.AddRazorPages();

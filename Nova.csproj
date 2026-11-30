@@ -6,6 +6,9 @@
   </PropertyGroup>
   <ItemGroup>
     <Content Update="appsettings.Local.json" CopyToOutputDirectory="Never" CopyToPublishDirectory="Never" />
+    <!-- Las imagenes subidas en desarrollo no se publican; el servidor conserva las suyas -->
+    <Content Update="wwwroot/uploads/**" CopyToPublishDirectory="Never" />
+    <Content Update="documentación/**" CopyToPublishDirectory="Never" />
     <None Update="Datos/esquema.sql" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <!-- El proyecto de pruebas tiene su propio .csproj -->
     <Compile Remove="pruebas/**" />
