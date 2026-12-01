@@ -19,6 +19,40 @@ Expone una sola persona, pero cualquiera de nosotros puede recibir una pregunta.
 
 Para buscar algo en Visual Studio usa Ctrl + T y escribe el nombre de la clase o del método, por ejemplo `RegistrarAsync`.
 
+## El recorrido de una venta: la forma más fácil de explicarlo
+
+Todo el sistema sigue el mismo orden de capas:
+
+```
+Pantalla  →  Controlador  →  Servicio  →  Base de datos
+(muestra)    (recibe)        (decide)     (protege)
+```
+
+Para explicarlo, sigue una venta desde el botón hasta PostgreSQL:
+
+| # | Qué pasa | Dónde verlo |
+| --- | --- | --- |
+| 1 | El vendedor pulsa «Confirmar venta» y el navegador envía el pedido. | [wwwroot/js/ventas.js](../wwwroot/js/ventas.js#L221): `post('/api/ventas', ...)` |
+| 2 | El controlador lo recibe, toma el vendedor de la sesión y llama al servicio. No tiene SQL. | [Controllers/VentasController.cs](../Controllers/VentasController.cs#L41): `Registrar` |
+| 3 | El servicio abre una transacción y descuenta el stock solo si alcanza. | [Servicios/ServicioVentas.cs](../Servicios/ServicioVentas.cs#L73): `RegistrarAsync`, y la [línea 90](../Servicios/ServicioVentas.cs#L90): `where ... stock >= @cantidad` |
+| 4 | Si un producto no alcanza, deshace todo; si todo alcanza, confirma. | [ServicioVentas.cs línea 106](../Servicios/ServicioVentas.cs#L106): `RollbackAsync`, y la [línea 153](../Servicios/ServicioVentas.cs#L153): `CommitAsync` |
+| 5 | La base de datos es la última barrera: no acepta stock negativo ni ventas duplicadas. | [Datos/esquema.sql](../Datos/esquema.sql#L40): `check (stock >= 0)`, y la [línea 65](../Datos/esquema.sql#L65): `solicitud_id ... unique` |
+
+Después de la venta, los tres temas que siempre preguntan:
+
+- **Edición simultánea:** [ServicioCatalogo.cs línea 98](../Servicios/ServicioCatalogo.cs#L98). `where version = @version`: si otro guardó antes, la versión ya no coincide y se avisa en vez de sobrescribir.
+- **Conceptos de la materia:** [Models/Venta.cs](../Models/Venta.cs#L29) (encapsulamiento con `AgregarLinea`), [Servicios/Contratos.cs](../Servicios/Contratos.cs) (abstracción con interfaces) y [Controllers/CatalogoControllerBase.cs](../Controllers/CatalogoControllerBase.cs) (herencia).
+- **La prueba estrella:** [VentasPruebas.cs línea 81](../pruebas/Nova.Pruebas/VentasPruebas.cs#L81). CP-05: 20 vendedores compran la última unidad y solo uno lo logra.
+
+### Cómo recorrerlo en Visual Studio
+
+1. Abre `Nova.slnx`.
+2. Ctrl + T y escribe el nombre del método, por ejemplo `RegistrarAsync`.
+3. F12 sobre una llamada para ir a donde está definida; Shift + F12 para ver quién la usa.
+4. Pon un punto de interrupción (F9) en `ServicioVentas.cs` línea 90, presiona F5, haz una venta y avanza con F10. Ver el código detenerse en cada paso es la mejor forma de entenderlo.
+
+Para explicarlo al grupo: haz una venta en vivo con el punto de interrupción puesto y recorre las cinco paradas. Luego muestra el conflicto de edición y corre las pruebas.
+
 ## Mapa del código: si te preguntan esto, abre aquí
 
 | Pregunta | Archivo | Qué mostrar |

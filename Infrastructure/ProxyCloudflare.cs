@@ -1,6 +1,5 @@
 using System.Net;
 using Microsoft.AspNetCore.HttpOverrides;
-using Microsoft.Extensions.FileProviders;
 
 namespace Nova.Infrastructure;
 
@@ -34,24 +33,7 @@ public static class ProxyCloudflare
         return servicios;
     }
 
-    public static IApplicationBuilder UsarProxyCloudflare(this WebApplication app)
-    {
-        app.UseForwardedHeaders();
-
-        // Renovacion de Let's Encrypt: el cliente ACME deja los archivos del reto en la carpeta del sitio.
-        // La aplicacion atiende todas las rutas, asi que los sirve ella misma.
-        if (!app.Environment.IsDevelopment())
-        {
-            var carpeta = Path.Combine(app.Environment.ContentRootPath, ".well-known", "acme-challenge");
-            Directory.CreateDirectory(carpeta);
-            app.UseStaticFiles(new StaticFileOptions
-            {
-                FileProvider = new PhysicalFileProvider(carpeta),
-                RequestPath = "/.well-known/acme-challenge",
-                ServeUnknownFileTypes = true,
-                DefaultContentType = "text/plain"
-            });
-        }
-        return app;
-    }
+    // El reto de Let's Encrypt (/.well-known/acme-challenge) no pasa por la aplicacion: lo sirve IIS
+    // segun el web.config del servidor.
+    public static IApplicationBuilder UsarProxyCloudflare(this IApplicationBuilder app) => app.UseForwardedHeaders();
 }

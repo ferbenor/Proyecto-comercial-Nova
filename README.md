@@ -66,7 +66,9 @@ Requisitos del servidor, una sola vez:
 3. `appsettings.Local.json` en la carpeta del sitio con la clave de PostgreSQL del servidor. Si no existe, el primer deploy lo crea desde el ejemplo y deja el sitio fuera de línea hasta que se escriba la clave. Ese archivo, las imágenes subidas (`wwwroot/uploads`) y la base de datos no se tocan en los siguientes deploys.
 4. Ejecutar el script como administrador la primera vez, para dar permiso de escritura en `wwwroot\uploads` al grupo de aplicaciones.
 
-El sitio publicado (`nova.sisfac.com`) pasa por el proxy de Cloudflare, que da la protección contra DDoS y fuerza HTTPS. La aplicación toma la IP real del visitante de `CF-Connecting-IP` solo cuando la conexión viene de Cloudflare, para que el límite de solicitudes cuente por visitante. También sirve `/.well-known/acme-challenge/` desde la carpeta del sitio para que Let's Encrypt pueda renovar el certificado.
+El sitio publicado (`nova.sisfac.com`) pasa por el proxy de Cloudflare, que da la protección contra DDoS y fuerza HTTPS. La aplicación toma la IP real del visitante de `CF-Connecting-IP` solo cuando la conexión viene de Cloudflare, para que el límite de solicitudes cuente por visitante.
+
+El `web.config` del sitio pertenece al servidor y no se versiona: `deploy.bat` lo respalda antes de publicar y lo restaura después (solo en el primer deploy queda el que genera `dotnet publish`). El de `nova.sisfac.com` tiene dos partes: el handler de ASP.NET Core para todo el sitio y un bloque `<location path=".well-known/acme-challenge">` que quita ese handler para que IIS sirva los retos de Let's Encrypt como archivos estáticos. En ese servidor, `/.well-known` es un directorio virtual hacia la carpeta compartida `C:\inetpub\letscrypt`. Así el certificado se renueva aunque la aplicación esté detenida o en mantenimiento.
 
 ## Usuarios de prueba
 

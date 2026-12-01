@@ -38,9 +38,21 @@ rem IIS detiene la aplicacion mientras exista app_offline.htm y libera los archi
 > "%DST%\app_offline.htm" echo ^<html^>^<body^>^<h1^>Comercial Nova se esta actualizando. Vuelve en un momento.^</h1^>^</body^>^</html^>
 
 echo [2/4] Publicando en %DST%...
+rem El web.config del servidor manda (reto de Let's Encrypt, ajustes de IIS): se respalda y se restaura.
+rem Solo en el primer deploy, cuando no existe, queda el que genera dotnet publish.
+set WEBCONFIG_PREVIO=
+if exist "%DST%\web.config" (
+    copy /y "%DST%\web.config" "%DST%\web.config.deploy" >nul
+    set WEBCONFIG_PREVIO=1
+)
 rem publish compila en Release; no borra appsettings.Local.json ni wwwroot\uploads del servidor
 dotnet publish %PROJ% -c Release -o "%DST%"
-if errorlevel 1 (
+set RESULTADO=%errorlevel%
+if defined WEBCONFIG_PREVIO (
+    move /y "%DST%\web.config.deploy" "%DST%\web.config" >nul
+    echo Se conservo el web.config del servidor.
+)
+if not "%RESULTADO%"=="0" (
     echo ERROR: Publicacion fallida. El sitio queda con la version anterior.
     del "%DST%\app_offline.htm" 2>nul
     pause
